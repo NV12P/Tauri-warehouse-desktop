@@ -16,6 +16,7 @@ export interface StockTransactionItem {
   total_purchase: string | number | null;
   stock_before: string | number;
   stock_after: string | number;
+  note?: string | null;
 }
 
 export interface StockTransactionUser {
@@ -141,4 +142,102 @@ export interface StockTransactionDetailResponse {
 export interface StockTransactionMutationResponse {
   message: string;
   transaction: StockTransaction;
+}
+
+export interface CreateStockCorrectionItemInput {
+  product_id: number;
+  /** Signed: positive = tambah stok, negative = kurangi stok. Tidak boleh 0. */
+  quantity: number;
+  note?: string;
+}
+
+export interface CreateStockCorrectionInput {
+  transaction_date: string;
+  reason: string;
+  items: CreateStockCorrectionItemInput[];
+  idempotency_key?: string;
+}
+
+export interface StockCorrectionMutationResponse {
+  message: string;
+  transaction: StockTransaction;
+}
+
+export type StockOpnameStatus = 'draft' | 'confirmed' | 'cancelled';
+
+export interface StockOpnameUser {
+  id: number;
+  name: string;
+}
+
+export interface StockOpnameProduct {
+  id: number;
+  code: string;
+  name: string;
+  unit?: string;
+}
+
+export interface StockOpnameItem {
+  id: number;
+  stock_opname_id?: number;
+  product_id?: number;
+  system_stock: string | number;
+  physical_stock: string | number | null;
+  difference: string | number | null;
+  difference_reason: string | null;
+  product: StockOpnameProduct | null;
+}
+
+export interface StockOpname {
+  id: number;
+  opname_number: string;
+  opname_date: string;
+  status: StockOpnameStatus;
+  note: string | null;
+  idempotency_key?: string | null;
+  items_count?: number;
+  items?: StockOpnameItem[];
+  created_by?: StockOpnameUser | null;
+  confirmed_by?: StockOpnameUser | null;
+  confirmed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface StockOpnameListResponse {
+  message?: string;
+  data: StockOpname[];
+  meta?: {
+    current_page: number;
+    from: number | null;
+    last_page: number;
+    per_page: number;
+    to: number | null;
+    total: number;
+  };
+}
+
+export interface StockOpnameDetailResponse {
+  message?: string;
+  data: StockOpname;
+}
+
+export interface CreateStockOpnameInput {
+  opname_date: string;
+  note?: string;
+  items: Array<{ product_id: number }>;
+  idempotency_key?: string;
+}
+
+export interface UpdateStockOpnameItemsInput {
+  items: Array<{
+    id: number;
+    physical_stock: number | null;
+    difference_reason?: string | null;
+  }>;
+}
+
+export interface StockOpnameMutationResponse {
+  message: string;
+  data: StockOpname;
 }

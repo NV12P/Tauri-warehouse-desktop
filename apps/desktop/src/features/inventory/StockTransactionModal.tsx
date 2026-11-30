@@ -186,6 +186,11 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
       return;
     }
 
+    if (!isStockIn && !reason.trim()) {
+      setErrorMessage('Alasan/keperluan barang keluar wajib diisi.');
+      return;
+    }
+
     // Validation
     for (const r of rows) {
       if (r.quantity <= 0) {
@@ -372,7 +377,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           )}
 
           {/* Items Table */}
-          <div style={{ marginTop: '1rem' }}>
+          <div style={{ marginTop: '0.75rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <label className="form-label" style={{ margin: 0 }}>
                 Daftar Material Konstruksi <span className="required">*</span>

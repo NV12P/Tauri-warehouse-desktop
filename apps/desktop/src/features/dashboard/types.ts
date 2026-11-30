@@ -35,15 +35,15 @@ export interface DashboardCriticalItem {
 
 export type LoadingState = 'idle' | 'loading' | 'success' | 'error';
 
-export type StockInChartPeriod = 'week' | 'month';
+export type StockMovementChartPeriod = 'week' | 'month' | 'year';
 
-export interface StockInChartPoint {
-  /** YYYY-MM-DD */
+export interface StockMovementChartPoint {
+  /** YYYY-MM-DD untuk harian, atau YYYY-MM-01 untuk bulanan. */
   date: string;
-  /** Label sumbu X (hari atau tanggal singkat). */
+  /** Label sumbu X (hari, tanggal singkat, atau bulan). */
   label: string;
   /** Label lengkap untuk tooltip. */
   fullLabel: string;
-  /** Total unit barang masuk pada hari tersebut. */
+  /** Total unit pergerakan pada bucket tersebut (selalu positif). */
   quantity: number;
 }

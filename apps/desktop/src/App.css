@@ -1,5 +1,13 @@
 /* Reset dan base styles sudah di-handle oleh design-tokens.css */
 
+.app-restoring {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+}
+
 .container {
   max-width: 720px;
   margin: 0 auto;

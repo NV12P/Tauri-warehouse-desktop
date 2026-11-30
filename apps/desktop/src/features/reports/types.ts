@@ -1,0 +1,106 @@
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta?: {
+    current_page: number;
+    from: number | null;
+    last_page: number;
+    per_page: number;
+    to: number | null;
+    total: number;
+  };
+}
+
+export type StockCondition = 'normal' | 'low_stock' | 'out_of_stock';
+
+export interface StockReportRow {
+  id: number;
+  code: string;
+  name: string;
+  category: string | null;
+  unit: string;
+  current_stock: string | number;
+  min_stock: string | number;
+  stock_condition: StockCondition;
+  purchase_price: string | number | null;
+  selling_price: string | number | null;
+}
+
+export interface StockMovementReportProduct {
+  id?: number;
+  code?: string;
+  name?: string;
+  unit?: string;
+}
+
+export interface StockMovementReportRow {
+  id: number;
+  product: StockMovementReportProduct | null;
+  movement_type: 'stock_in' | 'stock_out' | 'stock_opname' | 'correction';
+  quantity: string | number;
+  stock_before: string | number;
+  stock_after: string | number;
+  reason: string | null;
+  source?: {
+    type?: string;
+    id?: number;
+    transaction_number?: string | null;
+  } | null;
+  performed_by?: {
+    id?: number;
+    name?: string;
+  } | null;
+  created_at: string;
+}
+
+export interface StockInOutReportProduct {
+  code?: string;
+  name?: string;
+  unit?: string;
+  category?: string | null;
+}
+
+export interface StockInReportRow {
+  id: number;
+  transaction_number: string | null;
+  transaction_date: string | null;
+  product: StockInOutReportProduct | null;
+  quantity: string | number;
+  purchase_price: string | number | null;
+  total_purchase: string | number | null;
+  reason: string | null;
+  confirmed_by: string | null;
+}
+
+export interface StockOutReportRow {
+  id: number;
+  transaction_number: string | null;
+  transaction_date: string | null;
+  product: StockInOutReportProduct | null;
+  quantity: string | number;
+  reason: string | null;
+  confirmed_by: string | null;
+}
+
+export interface StockOpnameReportItem {
+  product?: {
+    code?: string;
+    name?: string;
+    unit?: string;
+  } | null;
+  system_stock: string | number | null;
+  physical_stock: string | number | null;
+  difference: string | number | null;
+  difference_reason: string | null;
+}
+
+export interface StockOpnameReportRow {
+  id: number;
+  opname_number: string;
+  opname_date: string | null;
+  status: 'draft' | 'confirmed' | 'cancelled';
+  items_count: number;
+  total_difference: string | number;
+  created_by: string | null;
+  confirmed_by: string | null;
+  items?: StockOpnameReportItem[];
+}

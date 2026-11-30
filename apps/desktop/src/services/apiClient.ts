@@ -27,6 +27,11 @@ function notifyUnauthorized(): void {
   }
 }
 
+export interface ApiRequestOptions extends RequestInit {
+  /** Gunakan untuk endpoint yang 401-nya tidak boleh memicu logout otomatis. */
+  skipUnauthorized?: boolean;
+}
+
 export class ApiError extends Error {
   status: number;
   data: unknown;
@@ -67,24 +72,26 @@ function extractErrorMessage(data: unknown, status: number): string {
 
 export async function apiRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<T> {
+  const { skipUnauthorized = false, ...fetchOptions } = options;
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${API_ROOT}${cleanEndpoint}`;
 
   const token = localStorage.getItem('auth_token');
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const isFormData =
+    typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
 
   const headers: HeadersInit = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     'Accept': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
   try {
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers,
     });
 
@@ -93,7 +100,7 @@ export async function apiRequest<T>(
     const data = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
-      if (response.status === 401) {
+      if (response.status === 401 && !skipUnauthorized) {
         notifyUnauthorized();
       }
       throw new ApiError(extractErrorMessage(data, response.status), response.status, data);

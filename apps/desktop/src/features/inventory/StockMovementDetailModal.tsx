@@ -84,7 +84,7 @@ export const StockMovementDetailModal: React.FC<StockMovementDetailModalProps> =
         {isLoading || !movement ? (
           <LoadingState message="Memuat detail pergerakan stok..." compact />
         ) : (
-          <div style={{ padding: '1.5rem', background: '#ffffff', overflowY: 'auto' }}>
+          <div className="modal-detail-body">
             <div className="detail-grid">
               <div style={{ gridColumn: 'span 2' }}>
                 <span className="detail-label">Material:</span>{' '}

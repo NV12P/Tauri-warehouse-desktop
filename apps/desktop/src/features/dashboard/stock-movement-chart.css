@@ -1,9 +1,11 @@
-/* Grafik barang masuk — dashboard */
+/* Grafik pergerakan stok — dashboard (barang masuk & barang keluar) */
 .chart-card {
+  container-type: inline-size;
+  container-name: chart;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 1rem 1.25rem 0.75rem;
+  padding: 1rem 1.1rem 0.75rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   box-sizing: border-box;
   width: 100%;
@@ -13,7 +15,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 
@@ -31,13 +33,12 @@
 }
 
 .chart-title svg {
-  color: #2563eb;
   flex-shrink: 0;
 }
 
 .chart-subtitle {
   margin: 0.2rem 0 0;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: #475569;
 }
 
@@ -52,13 +53,14 @@
 .chart-period button {
   border: none;
   background: transparent;
-  padding: 0.35rem 0.7rem;
+  padding: 0.3rem 0.55rem;
   border-radius: 6px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: #475569;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
 }
 
 .chart-period button:hover:not(.active):not(:disabled) {
@@ -101,7 +103,6 @@
 
 .chart-line {
   fill: none;
-  stroke: #2563eb;
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -109,8 +110,26 @@
 
 .chart-point {
   fill: #ffffff;
-  stroke: #2563eb;
   stroke-width: 2;
+}
+
+/* ── Variasi warna per tipe pergerakan ── */
+.chart-card--stock-in .chart-title svg,
+.chart-card--stock-in .chart-line,
+.chart-card--stock-in .chart-point {
+  color: #2563eb;
+  stroke: #2563eb;
+}
+
+.chart-card--stock-out .chart-title svg,
+.chart-card--stock-out .chart-line,
+.chart-card--stock-out .chart-point {
+  color: #ea580c;
+  stroke: #ea580c;
+}
+
+.chart-card--stock-out .chart-period button.active {
+  color: #c2410c;
 }
 
 .chart-error,
@@ -147,7 +166,7 @@
   color: #475569;
 }
 
-@container dashboard (max-width: 520px) {
+@container chart (max-width: 520px) {
   .chart-header {
     flex-direction: column;
   }

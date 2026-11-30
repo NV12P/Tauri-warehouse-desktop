@@ -81,6 +81,7 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
   };
 
   const isStockIn = transaction?.type === 'stock_in';
+  const isCorrection = transaction?.type === 'correction';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -108,13 +109,13 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
         {isLoading || !transaction ? (
           <LoadingState message="Memuat rincian transaksi..." compact />
         ) : (
-          <div style={{ padding: '1.5rem', background: '#ffffff', overflowY: 'auto' }}>
+          <div className="modal-detail-body">
             {/* Metadata Grid */}
             <div className="detail-grid">
               <div>
                 <span className="detail-label">Jenis Transaksi:</span>{' '}
-                <span className={`badge-type ${isStockIn ? 'badge-in' : 'badge-out'}`}>
-                  {isStockIn ? 'Barang Masuk' : 'Barang Keluar'}
+                <span className={`badge-type ${isStockIn ? 'badge-in' : isCorrection ? 'badge-correction' : 'badge-out'}`}>
+                  {isStockIn ? 'Barang Masuk' : isCorrection ? 'Koreksi Stok' : 'Barang Keluar'}
                 </span>
               </div>
               <div>
@@ -158,7 +159,7 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
             </div>
 
             {/* Items Table */}
-            <h4 style={{ margin: '1rem 0 0.5rem', fontSize: '0.95rem', color: '#0f172a' }}>
+            <h4 style={{ margin: '0.75rem 0 0.4rem', fontSize: '0.95rem', color: '#0f172a' }}>
               Material yang Ditransaksikan ({transaction.items?.length || 0} Barang)
             </h4>
 
@@ -213,12 +214,12 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
                 Tutup
               </button>
 
-              {transaction.status === 'draft' && (
+              {transaction.status === 'draft' && !isCorrection && (
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button
                     type="button"
                     className="btn-danger"
-                    style={{ padding: '0.6rem 1rem' }}
+                    style={{ padding: '0.5rem 0.9rem' }}
                     onClick={handleCancel}
                     disabled={isProcessing}
                   >
@@ -227,7 +228,7 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
                   <button
                     type="button"
                     className="btn-success"
-                    style={{ padding: '0.6rem 1rem' }}
+                    style={{ padding: '0.5rem 0.9rem' }}
                     onClick={handleConfirm}
                     disabled={isProcessing}
                   >

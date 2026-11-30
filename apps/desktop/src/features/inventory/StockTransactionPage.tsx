@@ -4,6 +4,7 @@ import { stockTransactionService, GetTransactionsParams } from './stockTransacti
 import { getErrorMessage } from '../../services/apiClient';
 import { StockTransactionModal } from './StockTransactionModal';
 import { StockDetailModal } from './StockDetailModal';
+import { StockCorrectionModal } from './StockCorrectionModal';
 import { LoadingState } from '../../components/ui/LoadingState';
 import './transactions.css';
 
@@ -23,6 +24,7 @@ export const StockTransactionPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createType, setCreateType] = useState<'stock_in' | 'stock_out'>('stock_in');
   const [editingTrx, setEditingTrx] = useState<StockTransaction | null>(null);
+  const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedTrxId, setSelectedTrxId] = useState<number | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
@@ -91,6 +93,10 @@ export const StockTransactionPage: React.FC = () => {
         return <span className="badge-type badge-in">Masuk (In)</span>;
       case 'stock_out':
         return <span className="badge-type badge-out">Keluar (Out)</span>;
+      case 'stock_opname':
+        return <span className="badge-type badge-correction">Stock Opname</span>;
+      case 'correction':
+        return <span className="badge-type badge-correction">Koreksi</span>;
       default:
         return <span className="badge-type badge-correction">{type}</span>;
     }
@@ -118,19 +124,43 @@ export const StockTransactionPage: React.FC = () => {
           </p>
         </div>
         <div className="trx-header-actions">
+          <button
+            type="button"
+            className="btn-icon-action"
+            onClick={() => void fetchTransactions()}
+            title="Muat ulang data transaksi"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            className="btn-icon-action"
+            style={{ borderColor: '#ddd6fe', background: '#f5f3ff', color: '#6d28d9' }}
+            onClick={() => setIsCorrectionModalOpen(true)}
+            title="Buat koreksi stok (langsung dikonfirmasi)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <span>Koreksi Stok</span>
+          </button>
           <button type="button" className="btn-stock-in" onClick={() => handleOpenCreate('stock_in')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <line x1="12" y1="5" x2="12" y2="19" />
               <polyline points="19 12 12 19 5 12" />
             </svg>
-            <span>+ Barang Masuk (In)</span>
+            <span>Barang Masuk</span>
           </button>
           <button type="button" className="btn-stock-out" onClick={() => handleOpenCreate('stock_out')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <line x1="12" y1="19" x2="12" y2="5" />
               <polyline points="5 12 12 5 19 12" />
             </svg>
-            <span>- Barang Keluar (Out)</span>
+            <span>Barang Keluar</span>
           </button>
         </div>
       </div>
@@ -165,8 +195,10 @@ export const StockTransactionPage: React.FC = () => {
             onChange={(e) => setTypeFilter(e.target.value)}
           >
             <option value="all">Semua Jenis Transaksi</option>
-            <option value="stock_in">Barang Masuk Saja</option>
-            <option value="stock_out">Barang Keluar Saja</option>
+            <option value="stock_in">Barang Masuk</option>
+            <option value="stock_out">Barang Keluar</option>
+            <option value="correction">Koreksi Stok</option>
+            <option value="stock_opname">Stock Opname</option>
           </select>
 
           {/* Status Transaksi */}
@@ -355,6 +387,12 @@ export const StockTransactionPage: React.FC = () => {
         isOpen={isDetailModalOpen}
         onClose={() => setIsDetailModalOpen(false)}
         onStatusUpdated={handleModalSuccess}
+      />
+
+      <StockCorrectionModal
+        isOpen={isCorrectionModalOpen}
+        onClose={() => setIsCorrectionModalOpen(false)}
+        onSuccess={handleModalSuccess}
       />
     </div>
   );

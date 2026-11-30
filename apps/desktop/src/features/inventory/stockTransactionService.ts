@@ -1,7 +1,9 @@
 import { apiRequest } from '../../services/apiClient';
 import {
+  CreateStockCorrectionInput,
   CreateStockInInput,
   CreateStockOutInput,
+  StockCorrectionMutationResponse,
   StockTransactionDetailResponse,
   StockTransactionListResponse,
   StockTransactionMutationResponse,
@@ -70,6 +72,21 @@ export const stockTransactionService = {
   async cancelTransaction(id: number): Promise<{ message: string }> {
     return await apiRequest<{ message: string }>(`/stock-transactions/${id}/cancel`, {
       method: 'POST',
+    });
+  },
+
+  async createStockCorrection(
+    payload: CreateStockCorrectionInput
+  ): Promise<StockCorrectionMutationResponse> {
+    return await apiRequest<StockCorrectionMutationResponse>('/stock-corrections', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getStockCorrection(id: number): Promise<StockTransactionDetailResponse> {
+    return await apiRequest<StockTransactionDetailResponse>(`/stock-corrections/${id}`, {
+      method: 'GET',
     });
   },
 };

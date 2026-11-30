@@ -7,9 +7,11 @@ import './login.css';
 
 interface LoginPageProps {
   onEnterApp?: (user: User) => void;
+  /** Notifikasi sukses, misalnya setelah ganti password. */
+  notice?: string | null;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onEnterApp }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onEnterApp, notice }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -29,16 +31,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onEnterApp }) => {
 
     try {
       const response = await authService.login({ username, password });
-      const user = authService.extractUser(response) || {
-        id: 1,
-        name: username,
-        username: username,
-        role: 'admin_gudang',
-      };
+      // Gunakan /auth/me sebagai sumber user yang tervalidasi. Jika server
+      // tidak merespons, fallback ke data user pada respons login.
+      const verifiedUser = await authService.getCurrentUser();
+      // Jika /auth/me menolak token yang baru dibuat, jangan lanjut login.
+      if (!authService.getStoredToken()) {
+        throw new Error('Sesi tidak valid. Silakan coba lagi.');
+      }
+      const user = verifiedUser ?? authService.extractUser(response);
+      if (!user) {
+        throw new Error('Data pengguna tidak ditemukan pada respons login.');
+      }
       if (onEnterApp) {
         onEnterApp(user);
       }
-    } catch (err) {
+    } catch (err: unknown) {
       setErrorMessage(getErrorMessage(err, 'Username atau password salah.'));
     } finally {
       setIsLoading(false);
@@ -122,6 +129,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onEnterApp }) => {
               Gunakan username dan password yang diberikan admin.
             </p>
           </div>
+
+          {notice && (
+            <div className="login-alert alert-success">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              <span>{notice}</span>
+            </div>
+          )}
 
           {errorMessage && (
             <div className="login-alert alert-error">

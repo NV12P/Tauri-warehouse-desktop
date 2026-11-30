@@ -16,6 +16,8 @@ export interface LoginResponse {
   success?: boolean;
   message?: string;
   token?: string;
+  token_type?: string;
+  expires_at?: string;
   access_token?: string;
   data?: {
     token?: string;
@@ -23,6 +25,24 @@ export interface LoginResponse {
     user?: User;
   };
   user?: User;
+}
+
+/** GET /api/v1/auth/me */
+export interface MeResponse {
+  message?: string;
+  user?: User;
+  data?: User | { user?: User };
+}
+
+/** PUT /api/v1/auth/password */
+export interface ChangePasswordInput {
+  current_password: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export interface AuthMessageResponse {
+  message?: string;
 }
 
 export interface ApiErrorResponse {

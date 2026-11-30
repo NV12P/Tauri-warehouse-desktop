@@ -3,7 +3,7 @@ import { User } from '../auth/types';
 import { dashboardService, type DashboardData } from './dashboardService';
 import type { LoadingState } from './types';
 import { Spinner } from '../../components/ui/Spinner';
-import { StockInChart } from './StockInChart';
+import { StockMovementChart } from './StockMovementChart';
 import './dashboard.css';
 
 interface DashboardOverviewProps {
@@ -189,6 +189,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   const isLoading = loadingState === 'loading';
   const stats = data?.stats;
+  const chartRefreshToken = lastRefreshed?.getTime() ?? 0;
 
   return (
     <div className="dashboard-container">
@@ -260,8 +261,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
       )}
 
-      {/* ── Grafik Barang Masuk ── */}
-      <StockInChart refreshToken={lastRefreshed?.getTime() ?? 0} />
+      {/* ── Grafik Pergerakan Stok: masuk & keluar berdampingan ── */}
+      <div className="dashboard-charts-grid">
+        <StockMovementChart movementType="stock_in" refreshToken={chartRefreshToken} />
+        <StockMovementChart movementType="stock_out" refreshToken={chartRefreshToken} />
+      </div>
 
       {/* ── Stat Cards: Inventaris ── */}
       <section className="dashboard-section">
