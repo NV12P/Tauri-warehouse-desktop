@@ -16,6 +16,7 @@ export interface GetTransactionsParams {
   date_from?: string;
   date_to?: string;
   per_page?: number;
+  page?: number;
 }
 
 export const stockTransactionService = {
@@ -26,6 +27,7 @@ export const stockTransactionService = {
     if (params?.date_from) searchParams.append('date_from', params.date_from);
     if (params?.date_to) searchParams.append('date_to', params.date_to);
     if (params?.per_page) searchParams.append('per_page', String(params.per_page));
+    if (params?.page && params.page > 1) searchParams.append('page', String(params.page));
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
     return await apiRequest<StockTransactionListResponse>(`/stock-transactions${query}`, {

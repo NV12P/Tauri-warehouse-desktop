@@ -6,19 +6,25 @@ import { StockTransactionModal } from './StockTransactionModal';
 import { StockDetailModal } from './StockDetailModal';
 import { StockCorrectionModal } from './StockCorrectionModal';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useToast } from '../../components/ui/toast/ToastContext';
 import './transactions.css';
 
 export const StockTransactionPage: React.FC = () => {
+  const { showToast } = useToast();
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Filters
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
+
+  // Paginasi
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<{ current_page: number; last_page: number; total: number; from: number | null; to: number | null } | null>(null);
+  const PER_PAGE = 20;
 
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -28,24 +34,34 @@ export const StockTransactionPage: React.FC = () => {
   const [selectedTrxId, setSelectedTrxId] = useState<number | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
+  // Confirm dialog
+  const [confirmState, setConfirmState] = useState<{
+    isOpen: boolean;
+    trx: StockTransaction | null;
+  }>({ isOpen: false, trx: null });
+
+  // Reset ke halaman 1 setiap kali filter berubah
+  useEffect(() => {
+    setPage(1);
+  }, [typeFilter, statusFilter, dateFrom, dateTo]);
+
   const fetchTransactions = useCallback(async () => {
     setIsLoading(true);
-    setErrorMessage(null);
     try {
-      const params: GetTransactionsParams = { per_page: 50 };
+      const params: GetTransactionsParams = { per_page: PER_PAGE, page };
       if (typeFilter !== 'all') params.type = typeFilter;
       if (statusFilter !== 'all') params.status = statusFilter;
       if (dateFrom) params.date_from = dateFrom;
       if (dateTo) params.date_to = dateTo;
-
       const res = await stockTransactionService.getTransactions(params);
       setTransactions(res.data || []);
+      setMeta(res.meta ?? null);
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal memuat daftar transaksi.'));
+      showToast(getErrorMessage(err, 'Gagal memuat daftar transaksi.'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [typeFilter, statusFilter, dateFrom, dateTo]);
+  }, [typeFilter, statusFilter, dateFrom, dateTo, page, showToast]);
 
   useEffect(() => {
     fetchTransactions();
@@ -68,22 +84,25 @@ export const StockTransactionPage: React.FC = () => {
     setIsDetailModalOpen(true);
   };
 
-  const handleQuickConfirm = async (trx: StockTransaction) => {
-    if (!window.confirm(`Konfirmasi transaksi ${trx.transaction_number}? Stok material akan langsung diperbarui.`)) {
-      return;
-    }
+  const handleQuickConfirm = (trx: StockTransaction) => {
+    setConfirmState({ isOpen: true, trx });
+  };
 
+  const handleDoConfirm = async () => {
+    const trx = confirmState.trx;
+    if (!trx) return;
+    setConfirmState({ isOpen: false, trx: null });
     try {
       const res = await stockTransactionService.confirmTransaction(trx.id);
-      setSuccessMessage(res.message || 'Transaksi berhasil dikonfirmasi.');
+      showToast(res.message || 'Transaksi berhasil dikonfirmasi.', 'success');
       fetchTransactions();
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal mengonfirmasi transaksi.'));
+      showToast(getErrorMessage(err, 'Gagal mengonfirmasi transaksi.'), 'error');
     }
   };
 
   const handleModalSuccess = (msg: string) => {
-    setSuccessMessage(msg);
+    showToast(msg, 'success');
     fetchTransactions();
   };
 
@@ -166,24 +185,7 @@ export const StockTransactionPage: React.FC = () => {
       </div>
 
       {/* Success Notification */}
-      {successMessage && (
-        <div className="alert-banner alert-success">
-          <span>{successMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setSuccessMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
-
       {/* Error Notification */}
-      {errorMessage && (
-        <div className="alert-banner" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>
-          <span>{errorMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setErrorMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Filter Toolbar */}
       <div className="trx-filter-bar">
@@ -355,8 +357,7 @@ export const StockTransactionPage: React.FC = () => {
                             style={{ borderColor: '#86efac', background: '#f0fdf4', color: '#15803d' }}
                             onClick={() => handleQuickConfirm(trx)}
                             title="Konfirmasi transaksi (stok langsung terupdate)"
-                          >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          >                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                               <polyline points="20 6 9 17 4 12" />
                             </svg>
                             <span>Konfirmasi</span>
@@ -369,6 +370,42 @@ export const StockTransactionPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+        )}
+
+        {/* Paginasi */}
+        {!isLoading && meta && meta.last_page > 1 && (
+          <div className="items-pagination">
+            <span className="items-pagination-info">
+              Menampilkan {meta.from ?? 0}–{meta.to ?? 0} dari {meta.total} transaksi
+            </span>
+            <div className="items-pagination-actions">
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+                Sebelumnya
+              </button>
+              <span className="items-pagination-pages">
+                {page} / {meta.last_page}
+              </span>
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Berikutnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
@@ -393,6 +430,16 @@ export const StockTransactionPage: React.FC = () => {
         isOpen={isCorrectionModalOpen}
         onClose={() => setIsCorrectionModalOpen(false)}
         onSuccess={handleModalSuccess}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmState.isOpen}
+        title="Konfirmasi Transaksi"
+        message={`Konfirmasi transaksi ${confirmState.trx?.transaction_number}? Stok material akan langsung diperbarui dan tidak bisa dibatalkan.`}
+        confirmLabel="Ya, Konfirmasi"
+        variant="info"
+        onConfirm={handleDoConfirm}
+        onCancel={() => setConfirmState({ isOpen: false, trx: null })}
       />
     </div>
   );

@@ -7,13 +7,16 @@ import {
 } from './types';
 
 export const categoryService = {
-  async getCategories(params?: { is_active?: boolean; per_page?: number }): Promise<CategoryListResponse> {
+  async getCategories(params?: { is_active?: boolean; per_page?: number; page?: number }): Promise<CategoryListResponse> {
     const searchParams = new URLSearchParams();
     if (params?.is_active !== undefined) {
       searchParams.append('is_active', String(params.is_active));
     }
     if (params?.per_page) {
       searchParams.append('per_page', String(params.per_page));
+    }
+    if (params?.page && params.page > 1) {
+      searchParams.append('page', String(params.page));
     }
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';

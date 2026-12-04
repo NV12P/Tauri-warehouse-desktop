@@ -24,8 +24,8 @@ interface StockTransactionModalProps {
 
 interface FormItemRow {
   productId: number;
-  quantity: number;
-  purchasePrice: number;
+  quantity: string;
+  purchasePrice: string;
 }
 
 interface ProductOption {
@@ -89,8 +89,8 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           setRows(
             txItems.map((it) => ({
               productId: Number(it.product?.id ?? 0),
-              quantity: Number(it.quantity),
-              purchasePrice: Number(it.purchase_price || 0),
+              quantity: String(Number(it.quantity)),
+              purchasePrice: it.purchase_price ? String(Number(it.purchase_price)) : '',
             }))
           );
 
@@ -112,8 +112,8 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           setRows([
             {
               productId: list[0].id,
-              quantity: 1,
-              purchasePrice: Number(list[0].purchase_price || 0),
+              quantity: '',
+              purchasePrice: list[0].purchase_price ? String(Number(list[0].purchase_price)) : '',
             },
           ]);
         }
@@ -153,8 +153,8 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
       ...rows,
       {
         productId: products[0].id,
-        quantity: 1,
-        purchasePrice: Number(products[0].purchase_price || 0),
+        quantity: '',
+        purchasePrice: products[0].purchase_price ? String(Number(products[0].purchase_price)) : '',
       },
     ]);
   };
@@ -164,17 +164,20 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
     setRows(rows.filter((_, idx) => idx !== index));
   };
 
-  const handleRowChange = (index: number, field: keyof FormItemRow, value: number) => {
+  const handleRowChange = (index: number, field: 'quantity' | 'purchasePrice', value: string) => {
     const updated = [...rows];
     updated[index] = { ...updated[index], [field]: value };
+    setRows(updated);
+  };
 
-    // When product changes, auto-fill purchase price
-    if (field === 'productId') {
-      const selected = products.find((p) => p.id === value);
-      if (selected) {
-        updated[index].purchasePrice = Number(selected.purchase_price || 0);
-      }
-    }
+  const handleRowProductChange = (index: number, productId: number) => {
+    const updated = [...rows];
+    const selected = products.find((p) => p.id === productId);
+    updated[index] = {
+      ...updated[index],
+      productId,
+      purchasePrice: selected?.purchase_price ? String(Number(selected.purchase_price)) : '',
+    };
     setRows(updated);
   };
 
@@ -193,15 +196,16 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
 
     // Validation
     for (const r of rows) {
-      if (r.quantity <= 0) {
+      const qty = Number(r.quantity);
+      if (!r.quantity || isNaN(qty) || qty <= 0) {
         setErrorMessage('Kuantitas setiap barang harus lebih dari 0.');
         return;
       }
       if (!isStockIn) {
         const prod = products.find((p) => p.id === r.productId);
-        if (prod && Number(prod.current_stock) < r.quantity) {
+        if (prod && Number(prod.current_stock) < qty) {
           setErrorMessage(
-            `Stok "${prod.name}" tidak mencukupi (Tersedia: ${prod.current_stock}, Diminta: ${r.quantity}).`
+            `Stok "${prod.name}" tidak mencukupi (Tersedia: ${prod.current_stock}, Diminta: ${qty}).`
           );
           return;
         }
@@ -222,7 +226,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
               ? {
                   product_id: r.productId,
                   quantity: Number(r.quantity),
-                  purchase_price: r.purchasePrice > 0 ? Number(r.purchasePrice) : undefined,
+                  purchase_price: r.purchasePrice !== '' && Number(r.purchasePrice) > 0 ? Number(r.purchasePrice) : undefined,
                 }
               : {
                   product_id: r.productId,
@@ -244,7 +248,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           items: rows.map((r) => ({
             product_id: r.productId,
             quantity: Number(r.quantity),
-            purchase_price: r.purchasePrice > 0 ? Number(r.purchasePrice) : undefined,
+            purchase_price: r.purchasePrice !== '' && Number(r.purchasePrice) > 0 ? Number(r.purchasePrice) : undefined,
           })),
         };
         const res = await stockTransactionService.createStockIn(payload);
@@ -280,7 +284,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
   };
 
   const calculateTotalEstimated = () => {
-    return rows.reduce((acc, r) => acc + r.quantity * r.purchasePrice, 0);
+    return rows.reduce((acc, r) => acc + Number(r.quantity) * Number(r.purchasePrice), 0);
   };
 
   return (
@@ -410,7 +414,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                         <select
                           className="item-select"
                           value={row.productId}
-                          onChange={(e) => handleRowChange(index, 'productId', Number(e.target.value))}
+                          onChange={(e) => handleRowProductChange(index, Number(e.target.value))}
                           disabled={isBusy}
                         >
                           {productOptions.map((option) => (
@@ -423,14 +427,17 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                           <input
-                            type="number"
-                            min="0.001"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
                             className="qty-input"
+                            placeholder="0"
                             value={row.quantity}
-                            onChange={(e) => handleRowChange(index, 'quantity', Number(e.target.value))}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '' || /^\d*\.?\d*$/.test(val))
+                                handleRowChange(index, 'quantity', val);
+                            }}
                             disabled={isBusy}
-                            required
                           />
                           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                             {selectedUnit}
@@ -440,13 +447,17 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                       {isStockIn && (
                         <td>
                           <input
-                            type="number"
-                            min="0"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
                             className="form-input"
                             style={{ padding: '0.45rem 0.5rem', fontSize: '0.85rem' }}
+                            placeholder="0"
                             value={row.purchasePrice}
-                            onChange={(e) => handleRowChange(index, 'purchasePrice', Number(e.target.value))}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '' || /^\d*\.?\d*$/.test(val))
+                                handleRowChange(index, 'purchasePrice', val);
+                            }}
                             disabled={isBusy}
                           />
                         </td>

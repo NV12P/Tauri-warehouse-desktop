@@ -7,6 +7,8 @@ import { Category } from '../categories/types';
 import { ItemModal } from './ItemModal';
 import { ItemPhotoPreview } from './ItemPhotoPreview';
 import { LoadingState } from '../../../components/ui/LoadingState';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { useToast } from '../../../components/ui/toast/ToastContext';
 import './items.css';
 
 const ItemPhotoThumb: React.FC<{ item: Item; onOpen: (item: Item) => void }> = ({ item, onOpen }) => {
@@ -57,11 +59,10 @@ const ItemPhotoThumb: React.FC<{ item: Item; onOpen: (item: Item) => void }> = (
 };
 
 export const ItemPage: React.FC = () => {
+  const { showToast } = useToast();
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,10 +70,21 @@ export const ItemPage: React.FC = () => {
   const [stockCondition, setStockCondition] = useState<'all' | 'low_stock' | 'out_of_stock'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
+  // Paginasi
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<{ current_page: number; last_page: number; total: number; from: number | null; to: number | null } | null>(null);
+  const PER_PAGE = 25;
+
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState<Item | null>(null);
   const [previewItem, setPreviewItem] = useState<Item | null>(null);
+
+  // Confirm dialog
+  const [confirmState, setConfirmState] = useState<{
+    isOpen: boolean;
+    item: Item | null;
+  }>({ isOpen: false, item: null });
 
   // Fetch categories for dropdown filter
   useEffect(() => {
@@ -82,9 +94,13 @@ export const ItemPage: React.FC = () => {
       .catch(() => {});
   }, []);
 
+  // Reset ke halaman 1 setiap kali filter berubah
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, selectedCategory, stockCondition, statusFilter]);
+
   const fetchItems = useCallback(async () => {
     setIsLoading(true);
-    setErrorMessage(null);
     try {
       if (searchQuery.trim()) {
         const res = await itemService.searchItems(
@@ -92,22 +108,26 @@ export const ItemPage: React.FC = () => {
           selectedCategory === 'all' ? undefined : selectedCategory
         );
         setItems(res.data || []);
+        setMeta(res.meta ?? null);
       } else {
-        const params: GetItemsParams = { per_page: 100 };
+        const params: GetItemsParams = {
+          per_page: PER_PAGE,
+          page,
+        };
         if (selectedCategory !== 'all') params.category_id = selectedCategory;
         if (stockCondition !== 'all') params.stock_condition = stockCondition;
         if (statusFilter === 'active') params.is_active = true;
         if (statusFilter === 'inactive') params.is_active = false;
-
         const res = await itemService.getItems(params);
         setItems(res.data || []);
+        setMeta(res.meta ?? null);
       }
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal memuat data barang.'));
+      showToast(getErrorMessage(err, 'Gagal memuat data barang.'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery, selectedCategory, stockCondition, statusFilter]);
+  }, [searchQuery, selectedCategory, stockCondition, statusFilter, page, showToast]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -126,20 +146,25 @@ export const ItemPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleDeactivate = async (item: Item) => {
-    if (!window.confirm(`Yakin ingin menonaktifkan material "${item.name}"?`)) return;
+  const handleDeactivate = (item: Item) => {
+    setConfirmState({ isOpen: true, item });
+  };
 
+  const handleConfirmDeactivate = async () => {
+    const item = confirmState.item;
+    if (!item) return;
+    setConfirmState({ isOpen: false, item: null });
     try {
       const res = await itemService.deleteItem(item.id);
-      setSuccessMessage(res.message || `Barang "${item.name}" berhasil dinonaktifkan.`);
+      showToast(res.message || `Barang "${item.name}" berhasil dinonaktifkan.`, 'success');
       fetchItems();
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal menonaktifkan barang.'));
+      showToast(getErrorMessage(err, 'Gagal menonaktifkan barang.'), 'error');
     }
   };
 
   const handleModalSuccess = (msg: string) => {
-    setSuccessMessage(msg);
+    showToast(msg, 'success');
     fetchItems();
   };
 
@@ -185,24 +210,7 @@ export const ItemPage: React.FC = () => {
       </div>
 
       {/* Success Notification */}
-      {successMessage && (
-        <div className="alert-banner alert-success">
-          <span>{successMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setSuccessMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
-
       {/* Error Notification */}
-      {errorMessage && (
-        <div className="alert-banner" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>
-          <span>{errorMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setErrorMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Toolbar & Filters */}
       <div className="items-toolbar">
@@ -300,29 +308,30 @@ export const ItemPage: React.FC = () => {
             )}
           </div>
         ) : (
+          <div className="table-card-scroll">
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: '108px', textAlign: 'center' }}>Foto</th>
+                <th className="col-photo" style={{ width: '90px', textAlign: 'center' }}>Foto</th>
                 <th style={{ width: '110px' }}>Kode SKU</th>
                 <th>Nama Barang & Merk</th>
-                <th>Kategori</th>
-                <th>Satuan</th>
-                <th>Harga Modal</th>
-                <th>Harga Jual</th>
-                <th>Stok Saat Ini</th>
+                <th className="col-category">Kategori</th>
+                <th className="col-unit">Satuan</th>
+                <th className="col-purchase-price">Harga Modal</th>
+                <th className="col-selling-price">Harga Jual</th>
+                <th>Stok</th>
                 <th style={{ width: '90px' }}>Status</th>
-                <th style={{ width: '150px', textAlign: 'center' }}>Aksi</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>Aksi</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td style={{ textAlign: 'center' }}>
+                  <td className="col-photo" style={{ textAlign: 'center' }}>
                     <ItemPhotoThumb item={item} onOpen={setPreviewItem} />
                   </td>
                   <td>
-                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#2563eb' }}>
+                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#2563eb', fontSize: '0.8rem' }}>
                       {item.code}
                     </span>
                   </td>
@@ -332,24 +341,24 @@ export const ItemPage: React.FC = () => {
                         {item.name}
                       </span>
                       {item.brand && (
-                        <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 500 }}>
-                          Merk: {item.brand}
+                        <span style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 500 }}>
+                          {item.brand}
                         </span>
                       )}
                     </div>
                   </td>
-                  <td>
+                  <td className="col-category">
                     <span className="category-tag">
                       {item.category?.name || 'Umum'}
                     </span>
                   </td>
-                  <td style={{ fontWeight: 600, color: '#1e293b' }}>{item.unit}</td>
-                  <td>
+                  <td className="col-unit" style={{ fontWeight: 600, color: '#1e293b' }}>{item.unit}</td>
+                  <td className="col-purchase-price">
                     <span className="price-text" style={{ color: '#1e293b', fontWeight: 500 }}>
                       {formatRupiah(item.purchase_price)}
                     </span>
                   </td>
-                  <td>
+                  <td className="col-selling-price">
                     <span className="price-text" style={{ color: '#0f172a', fontWeight: 600 }}>
                       {formatRupiah(item.selling_price)}
                     </span>
@@ -365,6 +374,7 @@ export const ItemPage: React.FC = () => {
                           height: 6,
                           borderRadius: '50%',
                           background: item.is_active ? '#16a34a' : '#64748b',
+                          flexShrink: 0,
                         }}
                       />
                       {item.is_active ? 'Aktif' : 'Nonaktif'}
@@ -405,6 +415,43 @@ export const ItemPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+          </div>
+        )}
+
+        {/* Paginasi */}
+        {!isLoading && meta && meta.last_page > 1 && (
+          <div className="items-pagination">
+            <span className="items-pagination-info">
+              Menampilkan {meta.from ?? 0}–{meta.to ?? 0} dari {meta.total} barang
+            </span>
+            <div className="items-pagination-actions">
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+                Sebelumnya
+              </button>
+              <span className="items-pagination-pages">
+                {page} / {meta.last_page}
+              </span>
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Berikutnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
@@ -418,6 +465,16 @@ export const ItemPage: React.FC = () => {
 
       {/* Pratinjau foto ukuran penuh */}
       <ItemPhotoPreview item={previewItem} onClose={() => setPreviewItem(null)} />
+
+      <ConfirmDialog
+        isOpen={confirmState.isOpen}
+        title="Nonaktifkan Barang"
+        message={`Yakin ingin menonaktifkan material "${confirmState.item?.name}"?`}
+        confirmLabel="Nonaktifkan"
+        variant="danger"
+        onConfirm={handleConfirmDeactivate}
+        onCancel={() => setConfirmState({ isOpen: false, item: null })}
+      />
     </div>
   );
 };

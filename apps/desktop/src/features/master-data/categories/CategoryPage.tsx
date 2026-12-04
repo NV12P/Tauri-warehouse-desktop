@@ -4,38 +4,60 @@ import { categoryService } from './categoryService';
 import { getErrorMessage } from '../../../services/apiClient';
 import { CategoryModal } from './CategoryModal';
 import { LoadingState } from '../../../components/ui/LoadingState';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { useToast } from '../../../components/ui/toast/ToastContext';
 import './categories.css';
 
 export const CategoryPage: React.FC = () => {
+  const { showToast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [sortBy, setSortBy] = useState<'id' | 'name'>('id');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Paginasi
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<{ current_page: number; last_page: number; total: number; from: number | null; to: number | null } | null>(null);
+  const PER_PAGE = 20;
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
+  // Confirm dialog state
+  const [confirmState, setConfirmState] = useState<{
+    isOpen: boolean;
+    category: Category | null;
+  }>({ isOpen: false, category: null });
+
+  // Reset ke halaman 1 setiap kali filter berubah
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter]);
+
   const fetchCategories = useCallback(async () => {
     setIsLoading(true);
-    setErrorMessage(null);
     try {
-      const params: { is_active?: boolean; per_page?: number } = { per_page: 100 };
+      const params: { is_active?: boolean; per_page?: number; page?: number } = {
+        per_page: PER_PAGE,
+        page,
+      };
       if (statusFilter === 'active') params.is_active = true;
       if (statusFilter === 'inactive') params.is_active = false;
 
       const res = await categoryService.getCategories(params);
       setCategories(res.data || []);
+      setMeta(res.meta ?? null);
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal mengambil data kategori.'));
+      showToast(getErrorMessage(err, 'Gagal mengambil data kategori.'), 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, page, showToast]);
 
   useEffect(() => {
     fetchCategories();
@@ -51,34 +73,54 @@ export const CategoryPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleDeactivate = async (cat: Category) => {
-    const confirmMsg = cat.products_count && cat.products_count > 0
-      ? `Kategori "${cat.name}" memiliki ${cat.products_count} barang terkait. Yakin ingin menonaktifkannya?`
-      : `Yakin ingin menonaktifkan kategori "${cat.name}"?`;
+  const handleDeactivate = (cat: Category) => {
+    setConfirmState({ isOpen: true, category: cat });
+  };
 
-    if (!window.confirm(confirmMsg)) return;
-
+  const handleConfirmDeactivate = async () => {
+    const cat = confirmState.category;
+    if (!cat) return;
+    setConfirmState({ isOpen: false, category: null });
     try {
       const res = await categoryService.deleteCategory(cat.id);
-      setSuccessMessage(res.message || `Kategori "${cat.name}" berhasil dinonaktifkan.`);
+      showToast(res.message || `Kategori "${cat.name}" berhasil dinonaktifkan.`, 'success');
       fetchCategories();
     } catch (err) {
-      setErrorMessage(getErrorMessage(err, 'Gagal menonaktifkan kategori.'));
+      showToast(getErrorMessage(err, 'Gagal menonaktifkan kategori.'), 'error');
     }
   };
 
   const handleModalSuccess = (msg: string) => {
-    setSuccessMessage(msg);
+    showToast(msg, 'success');
     fetchCategories();
   };
 
-  // Filtered categories by search
-  const filteredCategories = categories.filter((cat) => {
-    const q = searchQuery.toLowerCase();
-    const matchName = cat.name.toLowerCase().includes(q);
-    const matchDesc = cat.description ? cat.description.toLowerCase().includes(q) : false;
-    return matchName || matchDesc;
-  });
+  const handleSort = (field: 'id' | 'name') => {
+    if (sortBy === field) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortDir('asc');
+    }
+  };
+
+  // Filter + Sort
+  const filteredCategories = categories
+    .filter((cat) => {
+      const q = searchQuery.toLowerCase();
+      const matchName = cat.name.toLowerCase().includes(q);
+      const matchDesc = cat.description ? cat.description.toLowerCase().includes(q) : false;
+      return matchName || matchDesc;
+    })
+    .sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'id') {
+        cmp = a.id - b.id;
+      } else {
+        cmp = a.name.localeCompare(b.name, 'id');
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
 
   return (
     <div className="categories-page">
@@ -98,24 +140,7 @@ export const CategoryPage: React.FC = () => {
       </div>
 
       {/* Success Notification */}
-      {successMessage && (
-        <div className="alert-banner alert-success">
-          <span>{successMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setSuccessMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
-
       {/* Error Notification */}
-      {errorMessage && (
-        <div className="alert-banner" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>
-          <span>{errorMessage}</span>
-          <button type="button" className="alert-close" onClick={() => setErrorMessage(null)}>
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Search & Filter Bar */}
       <div className="filter-bar">
@@ -136,6 +161,36 @@ export const CategoryPage: React.FC = () => {
         </div>
 
         <div className="filter-options">
+          <select
+            className="filter-select"
+            value={sortBy}
+            onChange={(e) => { setSortBy(e.target.value as 'id' | 'name'); }}
+            title="Urutkan berdasarkan"
+          >
+            <option value="id">Urut: No. ID</option>
+            <option value="name">Urut: Nama</option>
+          </select>
+
+          <button
+            type="button"
+            className="btn-icon-action"
+            onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+            title={sortDir === 'asc' ? 'Sekarang: A→Z / Kecil→Besar. Klik untuk balik' : 'Sekarang: Z→A / Besar→Kecil. Klik untuk balik'}
+          >
+            {sortDir === 'asc' ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M3 8h10M3 12h7M3 16h4" />
+                <path d="M17 4v16M17 4l3 3M17 4l-3 3" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M3 8h10M3 12h7M3 16h4" />
+                <path d="M17 20V4M17 20l3-3M17 20l-3-3" />
+              </svg>
+            )}
+            <span>{sortDir === 'asc' ? 'A → Z' : 'Z → A'}</span>
+          </button>
+
           <select
             className="filter-select"
             value={statusFilter}
@@ -188,8 +243,30 @@ export const CategoryPage: React.FC = () => {
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: '60px' }}>ID</th>
-                <th>Nama Kategori</th>
+                <th
+                  style={{ width: '70px', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('id')}
+                  title="Urutkan berdasarkan ID"
+                >
+                  <span className="th-sortable">
+                    ID
+                    <span className={`sort-icon ${sortBy === 'id' ? 'sort-active' : ''}`}>
+                      {sortBy === 'id' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                    </span>
+                  </span>
+                </th>
+                <th
+                  style={{ cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('name')}
+                  title="Urutkan berdasarkan nama"
+                >
+                  <span className="th-sortable">
+                    Nama Kategori
+                    <span className={`sort-icon ${sortBy === 'name' ? 'sort-active' : ''}`}>
+                      {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                    </span>
+                  </span>
+                </th>
                 <th>Deskripsi</th>
                 <th style={{ width: '120px' }}>Jumlah Barang</th>
                 <th style={{ width: '100px' }}>Status</th>
@@ -264,6 +341,42 @@ export const CategoryPage: React.FC = () => {
             </tbody>
           </table>
         )}
+
+        {/* Paginasi */}
+        {!isLoading && meta && meta.last_page > 1 && (
+          <div className="items-pagination">
+            <span className="items-pagination-info">
+              Menampilkan {meta.from ?? 0}–{meta.to ?? 0} dari {meta.total} kategori
+            </span>
+            <div className="items-pagination-actions">
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+                Sebelumnya
+              </button>
+              <span className="items-pagination-pages">
+                {page} / {meta.last_page}
+              </span>
+              <button
+                type="button"
+                className="btn-icon-action"
+                disabled={page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Berikutnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal Add / Edit */}
@@ -272,6 +385,20 @@ export const CategoryPage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         onSuccess={handleModalSuccess}
         categoryToEdit={selectedCategory}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmState.isOpen}
+        title="Nonaktifkan Kategori"
+        message={
+          confirmState.category?.products_count && confirmState.category.products_count > 0
+            ? `Kategori "${confirmState.category.name}" memiliki ${confirmState.category.products_count} barang terkait. Yakin ingin menonaktifkannya?`
+            : `Yakin ingin menonaktifkan kategori "${confirmState.category?.name}"?`
+        }
+        confirmLabel="Nonaktifkan"
+        variant="danger"
+        onConfirm={handleConfirmDeactivate}
+        onCancel={() => setConfirmState({ isOpen: false, category: null })}
       />
     </div>
   );

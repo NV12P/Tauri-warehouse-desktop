@@ -70,7 +70,7 @@ export const ItemModal: React.FC<ItemModalProps> = ({
   const [barcode, setBarcode] = useState('');
   const [purchasePrice, setPurchasePrice] = useState<string>('');
   const [sellingPrice, setSellingPrice] = useState<string>('');
-  const [minStock, setMinStock] = useState<string>('0');
+  const [minStock, setMinStock] = useState<string>('');
   const [isActive, setIsActive] = useState(true);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -133,7 +133,9 @@ export const ItemModal: React.FC<ItemModalProps> = ({
       setBarcode(itemToEdit.barcode || '');
       setPurchasePrice(itemToEdit.purchase_price !== null ? String(itemToEdit.purchase_price) : '');
       setSellingPrice(itemToEdit.selling_price !== null ? String(itemToEdit.selling_price) : '');
-      setMinStock(String(itemToEdit.min_stock ?? 0));
+      setMinStock(itemToEdit.min_stock !== null && itemToEdit.min_stock !== undefined
+        ? String(Number(itemToEdit.min_stock))
+        : '');
       setIsActive(Boolean(itemToEdit.is_active));
     } else {
       setName('');
@@ -144,7 +146,7 @@ export const ItemModal: React.FC<ItemModalProps> = ({
       setBarcode('');
       setPurchasePrice('');
       setSellingPrice('');
-      setMinStock('0');
+      setMinStock('');
       setIsActive(true);
     }
 
@@ -546,13 +548,15 @@ export const ItemModal: React.FC<ItemModalProps> = ({
               </label>
               <input
                 id="purchase-price"
-                type="number"
-                step="0.01"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 className="form-input"
                 placeholder="Contoh: 65000"
                 value={purchasePrice}
-                onChange={(e) => setPurchasePrice(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) setPurchasePrice(val);
+                }}
                 disabled={isBusy}
               />
             </div>
@@ -563,13 +567,15 @@ export const ItemModal: React.FC<ItemModalProps> = ({
               </label>
               <input
                 id="selling-price"
-                type="number"
-                step="0.01"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 className="form-input"
                 placeholder="Contoh: 72000"
                 value={sellingPrice}
-                onChange={(e) => setSellingPrice(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) setSellingPrice(val);
+                }}
                 disabled={isBusy}
               />
             </div>
@@ -583,13 +589,18 @@ export const ItemModal: React.FC<ItemModalProps> = ({
               </label>
               <input
                 id="min-stock"
-                type="number"
-                step="0.001"
-                min="0"
+                type="text"
+                inputMode="decimal"
                 className="form-input"
-                placeholder="0"
+                placeholder="Contoh: 10"
                 value={minStock}
-                onChange={(e) => setMinStock(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  // Hanya izinkan angka dan satu titik desimal
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                    setMinStock(val);
+                  }
+                }}
                 disabled={isBusy}
               />
             </div>

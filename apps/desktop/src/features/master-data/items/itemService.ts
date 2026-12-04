@@ -11,6 +11,7 @@ export interface GetItemsParams {
   stock_condition?: 'low_stock' | 'out_of_stock';
   is_active?: boolean;
   per_page?: number;
+  page?: number;
 }
 
 /** Payload form barang. File foto dikirim langsung ke endpoint `/items`. */
@@ -104,6 +105,9 @@ export const itemService = {
     }
     if (params?.per_page) {
       searchParams.append('per_page', String(params.per_page));
+    }
+    if (params?.page && params.page > 1) {
+      searchParams.append('page', String(params.page));
     }
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';

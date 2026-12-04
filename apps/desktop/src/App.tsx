@@ -16,6 +16,8 @@ import { DashboardOverview } from './features/dashboard/DashboardOverview';
 import './design-tokens.css';
 import './components/ui-components.css';
 import './App.css';
+import { ToastProvider } from './components/ui/toast/ToastContext';
+import { ToastContainer } from './components/ui/toast/ToastContainer';
 
 type AppTab =
   | 'dashboard'
@@ -125,7 +127,7 @@ function App() {
   }
 
   return (
-    <>
+    <ToastProvider>
       <MainLayout
         currentTab={currentTab}
         onTabChange={setCurrentTab}
@@ -156,7 +158,9 @@ function App() {
           onSuccess={handlePasswordChanged}
         />
       )}
-    </>
+
+      <ToastContainer />
+    </ToastProvider>
   );
 }
 

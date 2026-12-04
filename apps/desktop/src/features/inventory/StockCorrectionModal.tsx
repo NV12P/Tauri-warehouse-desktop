@@ -15,7 +15,7 @@ interface StockCorrectionModalProps {
 
 interface CorrectionRow {
   productId: number;
-  quantity: number;
+  quantity: string;
   note: string;
 }
 
@@ -52,7 +52,7 @@ export const StockCorrectionModal: React.FC<StockCorrectionModalProps> = ({
         const list = res.data || [];
         setProducts(list);
         if (list.length > 0) {
-          setRows([{ productId: list[0].id, quantity: 1, note: '' }]);
+          setRows([{ productId: list[0].id, quantity: '', note: '' }]);
         }
       })
       .catch((err: unknown) => {
@@ -73,7 +73,7 @@ export const StockCorrectionModal: React.FC<StockCorrectionModalProps> = ({
 
   const handleAddRow = () => {
     if (products.length === 0) return;
-    setRows([...rows, { productId: products[0].id, quantity: 1, note: '' }]);
+    setRows([...rows, { productId: products[0].id, quantity: '', note: '' }]);
   };
 
   const handleRemoveRow = (index: number) => {
@@ -102,15 +102,16 @@ export const StockCorrectionModal: React.FC<StockCorrectionModalProps> = ({
     }
 
     for (const row of rows) {
-      if (!Number.isFinite(row.quantity) || row.quantity === 0) {
+      const qty = Number(row.quantity);
+      if (!row.quantity || isNaN(qty) || !Number.isFinite(qty) || qty === 0) {
         setErrorMessage(
           'Kuantitas koreksi tidak boleh 0. Gunakan nilai positif untuk menambah atau negatif untuk mengurangi.'
         );
         return;
       }
-      if (row.quantity < 0) {
+      if (qty < 0) {
         const product = products.find((p) => p.id === row.productId);
-        if (product && Math.abs(row.quantity) > Number(product.current_stock)) {
+        if (product && Math.abs(qty) > Number(product.current_stock)) {
           setErrorMessage(
             `Koreksi pengurangan "${product.name}" melebihi stok saat ini (${product.current_stock} ${product.unit}).`
           );
@@ -254,13 +255,18 @@ export const StockCorrectionModal: React.FC<StockCorrectionModalProps> = ({
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                           <input
-                            type="number"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
                             className="qty-input"
+                            placeholder="cth: 5 atau -3"
                             value={row.quantity}
-                            onChange={(e) => handleRowChange(index, { quantity: Number(e.target.value) })}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              // Izinkan negatif untuk koreksi pengurangan
+                              if (val === '' || val === '-' || /^-?\d*\.?\d*$/.test(val))
+                                handleRowChange(index, { quantity: val });
+                            }}
                             disabled={isBusy}
-                            required
                           />
                           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{selected?.unit || ''}</span>
                         </div>

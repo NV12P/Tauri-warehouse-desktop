@@ -473,13 +473,16 @@ export const StockOpnamePage: React.FC = () => {
                           <td>
                             {draftEditable ? (
                               <input
-                                type="number"
-                                min="0"
-                                step="any"
+                                type="text"
+                                inputMode="decimal"
                                 className="form-input"
                                 style={{ padding: '0.35rem 0.5rem', fontSize: '0.85rem', maxWidth: 120 }}
                                 value={physicalRaw}
-                                onChange={(e) => updateEdit(item.id, { physical_stock: e.target.value })}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === '' || /^\d*\.?\d*$/.test(val))
+                                    updateEdit(item.id, { physical_stock: val });
+                                }}
                                 disabled={detailBusy}
                                 placeholder="Belum dihitung"
                               />

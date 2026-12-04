@@ -432,3 +432,57 @@
   color: #0f172a;
   border-color: #93c5fd;
 }
+
+/* ── Sortable column headers ── */
+.th-sortable {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sort-icon {
+  font-size: 0.75rem;
+  color: #cbd5e1;
+  font-style: normal;
+  transition: color 0.15s;
+  line-height: 1;
+}
+
+.sort-icon.sort-active {
+  color: #2563eb;
+}
+
+.data-table th:hover .sort-icon {
+  color: #64748b;
+}
+
+/* ── Paginasi ── */
+.items-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e2e8f0;
+  background: #fafafa;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.items-pagination-info {
+  font-size: 0.775rem;
+  color: #64748b;
+}
+
+.items-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.items-pagination-pages {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  min-width: 48px;
+  text-align: center;
+}
