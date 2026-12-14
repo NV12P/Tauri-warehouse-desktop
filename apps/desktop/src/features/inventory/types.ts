@@ -12,6 +12,9 @@ export interface StockTransactionItem {
   id: number;
   product: TransactionProduct;
   quantity: string | number;
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  conversion_factor_snapshot?: string | number | null;
   purchase_price: string | number | null;
   total_purchase: string | number | null;
   stock_before: string | number;
@@ -46,6 +49,7 @@ export interface StockTransactionItemInput {
   product_id: number;
   quantity: number;
   purchase_price?: number;
+  unit_id?: number | null;
 }
 
 export interface CreateStockInInput {
@@ -61,6 +65,7 @@ export interface CreateStockOutInput {
   items: Array<{
     product_id: number;
     quantity: number;
+    unit_id?: number | null;
   }>;
 }
 
@@ -73,7 +78,7 @@ export interface UpdateStockTransactionInput {
 }
 
 /** Satu baris audit log pergerakan stok (immutable). */
-export type MovementType = 'stock_in' | 'stock_out' | 'stock_opname' | 'correction';
+export type MovementType = 'stock_in' | 'stock_out' | 'stock_opname' | 'correction' | 'sale' | 'sale_void';
 
 export interface StockMovement {
   id: number;
@@ -81,6 +86,10 @@ export interface StockMovement {
   movement_type: MovementType;
   /** Bertanda tangan: positif = stok bertambah, negatif = stok berkurang. */
   quantity: string | number;
+  /** Absolute amount in base unit (NULL for legacy rows) */
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  conversion_factor_snapshot?: string | number | null;
   stock_before: string | number;
   stock_after: string | number;
   reason: string | null;

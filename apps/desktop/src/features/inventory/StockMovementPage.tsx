@@ -11,11 +11,13 @@ import './movements.css';
 
 type TypeFilter = 'all' | MovementType;
 
-const MOVEMENT_LABELS: Record<MovementType, string> = {
+const MOVEMENT_LABELS: Record<string, string> = {
   stock_in: 'Barang Masuk',
   stock_out: 'Barang Keluar',
   stock_opname: 'Stock Opname',
   correction: 'Koreksi Stok',
+  sale: 'Penjualan',
+  sale_void: 'Pembatalan Penjualan',
 };
 
 export const StockMovementPage: React.FC = () => {
@@ -80,9 +82,14 @@ export const StockMovementPage: React.FC = () => {
 
   const formatQuantity = (movement: StockMovement) => {
     const value = Number(movement.quantity);
+    const snapshot =
+      movement.unit_name_snapshot && movement.quantity_base !== null && movement.quantity_base !== undefined
+        ? `${Math.abs(Number(movement.quantity_base))} ${movement.unit_name_snapshot}`
+        : null;
     return {
       text: `${value > 0 ? '+' : ''}${value} ${movement.product?.unit || ''}`,
       positive: value >= 0,
+      snapshot,
     };
   };
 
@@ -235,6 +242,11 @@ export const StockMovementPage: React.FC = () => {
                         >
                           {qty.text}
                         </span>
+                        {qty.snapshot && (
+                          <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b' }}>
+                            {qty.snapshot}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span style={{ fontSize: '0.85rem', color: '#1e293b', fontWeight: 500 }}>{movement.stock_before}</span>

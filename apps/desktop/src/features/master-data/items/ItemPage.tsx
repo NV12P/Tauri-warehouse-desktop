@@ -6,6 +6,7 @@ import { categoryService } from '../categories/categoryService';
 import { Category } from '../categories/types';
 import { ItemModal } from './ItemModal';
 import { ItemPhotoPreview } from './ItemPhotoPreview';
+import { ItemUnitModal } from './ItemUnitModal';
 import { LoadingState } from '../../../components/ui/LoadingState';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../components/ui/toast/ToastContext';
@@ -79,6 +80,7 @@ export const ItemPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState<Item | null>(null);
   const [previewItem, setPreviewItem] = useState<Item | null>(null);
+  const [unitItem, setUnitItem] = useState<Item | null>(null);
 
   // Confirm dialog
   const [confirmState, setConfirmState] = useState<{
@@ -385,6 +387,19 @@ export const ItemPage: React.FC = () => {
                       <button
                         type="button"
                         className="btn-icon-action"
+                        onClick={() => setUnitItem(item)}
+                        title="Kelola satuan produk"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                          <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                        </svg>
+                        <span>Satuan</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn-icon-action"
                         onClick={() => handleOpenEditModal(item)}
                         title="Edit data barang"
                       >
@@ -461,6 +476,12 @@ export const ItemPage: React.FC = () => {
         onClose={() => setIsModalOpen(false)}
         onSuccess={handleModalSuccess}
         itemToEdit={itemToEdit}
+      />
+
+      <ItemUnitModal
+        isOpen={Boolean(unitItem)}
+        item={unitItem}
+        onClose={() => setUnitItem(null)}
       />
 
       {/* Pratinjau foto ukuran penuh */}

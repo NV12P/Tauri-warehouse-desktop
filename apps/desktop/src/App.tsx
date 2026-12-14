@@ -3,9 +3,10 @@ import { LoginPage } from './features/auth/LoginPage';
 import { authService } from './features/auth/authService';
 import { ChangePasswordModal } from './features/auth/ChangePasswordModal';
 import { User } from './features/auth/types';
-import { setUnauthorizedHandler } from './services/apiClient';
+import { setForbiddenHandler, setUnauthorizedHandler } from './services/apiClient';
 import { LoadingState } from './components/ui/LoadingState';
 import { MainLayout } from './layouts/MainLayout';
+import { KasirLayout, type KasirTab } from './layouts/KasirLayout';
 import { CategoryPage } from './features/master-data/categories/CategoryPage';
 import { ItemPage } from './features/master-data/items/ItemPage';
 import { StockTransactionPage } from './features/inventory/StockTransactionPage';
@@ -13,13 +14,15 @@ import { StockMovementPage } from './features/inventory/StockMovementPage';
 import { StockOpnamePage } from './features/inventory/StockOpnamePage';
 import { ReportPage } from './features/reports/ReportPage';
 import { DashboardOverview } from './features/dashboard/DashboardOverview';
+import { KasirPosPage } from './features/kasir/KasirPosPage';
+import { KasirSalesHistoryPage } from './features/kasir/KasirSalesHistoryPage';
 import './design-tokens.css';
 import './components/ui-components.css';
 import './App.css';
 import { ToastProvider } from './components/ui/toast/ToastContext';
 import { ToastContainer } from './components/ui/toast/ToastContainer';
 
-type AppTab =
+type GudangTab =
   | 'dashboard'
   | 'categories'
   | 'items'
@@ -27,6 +30,10 @@ type AppTab =
   | 'movements'
   | 'opnames'
   | 'reports';
+
+function isKasirRole(role: string | undefined): boolean {
+  return role === 'admin_kasir';
+}
 
 function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(() =>
@@ -39,13 +46,16 @@ function App() {
     Boolean(authService.getStoredToken())
   );
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [globalError, setGlobalError] = useState<string | null>(null);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [currentTab, setCurrentTab] = useState<AppTab>('dashboard');
+  const [gudangTab, setGudangTab] = useState<GudangTab>('dashboard');
+  const [kasirTab, setKasirTab] = useState<KasirTab>('pos');
 
   const clearSessionState = useCallback(() => {
     setCurrentUser(null);
     setIsAuthenticated(false);
-    setCurrentTab('dashboard');
+    setGudangTab('dashboard');
+    setKasirTab('pos');
     setIsPasswordModalOpen(false);
   }, []);
 
@@ -54,7 +64,8 @@ function App() {
     setIsAuthenticated(true);
     setIsRestoring(false);
     setLoginNotice(null);
-    setCurrentTab('dashboard');
+    setGudangTab('dashboard');
+    setKasirTab('pos');
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -77,6 +88,11 @@ function App() {
     setUnauthorizedHandler(handleSessionExpired);
     return () => setUnauthorizedHandler(null);
   }, [handleSessionExpired]);
+
+  useEffect(() => {
+    setForbiddenHandler((message) => setGlobalError(message));
+    return () => setForbiddenHandler(null);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,29 +142,66 @@ function App() {
     return <LoginPage onEnterApp={handleEnterApp} notice={loginNotice} />;
   }
 
+  if (isKasirRole(currentUser.role)) {
+    return (
+      <>
+        <KasirLayout
+          currentTab={kasirTab}
+          onTabChange={setKasirTab}
+          onLogout={handleLogoutClick}
+          onChangePassword={() => setIsPasswordModalOpen(true)}
+          user={currentUser}
+        >
+          {globalError && (
+            <div className="alert-banner" style={{ margin: '0 0 1rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>
+              <span>{globalError}</span>
+              <button type="button" className="alert-close" onClick={() => setGlobalError(null)}>&times;</button>
+            </div>
+          )}
+          {kasirTab === 'pos' && <KasirPosPage onSaleCreated={() => { /* history refreshes on open */ }} />}
+          {kasirTab === 'sales' && <KasirSalesHistoryPage />}
+        </KasirLayout>
+
+        {isPasswordModalOpen && (
+          <ChangePasswordModal
+            user={currentUser}
+            onClose={() => setIsPasswordModalOpen(false)}
+            onSuccess={handlePasswordChanged}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <ToastProvider>
       <MainLayout
-        currentTab={currentTab}
-        onTabChange={setCurrentTab}
+        currentTab={gudangTab}
+        onTabChange={setGudangTab}
         onLogout={handleLogoutClick}
         onChangePassword={() => setIsPasswordModalOpen(true)}
         user={currentUser}
       >
-        {currentTab === 'dashboard' && (
+        {globalError && (
+          <div className="alert-banner" style={{ margin: '0 0 1rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' }}>
+            <span>{globalError}</span>
+            <button type="button" className="alert-close" onClick={() => setGlobalError(null)}>&times;</button>
+          </div>
+        )}
+        {gudangTab === 'dashboard' && (
           <DashboardOverview
             user={currentUser}
-            onNavigateToCategories={() => setCurrentTab('categories')}
-            onNavigateToItems={() => setCurrentTab('items')}
-            onNavigateToTransactions={() => setCurrentTab('transactions')}
+            onNavigateToCategories={() => setGudangTab('categories')}
+            onNavigateToItems={() => setGudangTab('items')}
+            onNavigateToTransactions={() => setGudangTab('transactions')}
           />
         )}
-        {currentTab === 'categories' && <CategoryPage />}
-        {currentTab === 'items' && <ItemPage />}
-        {currentTab === 'transactions' && <StockTransactionPage />}
-        {currentTab === 'movements' && <StockMovementPage />}
-        {currentTab === 'opnames' && <StockOpnamePage />}
-        {currentTab === 'reports' && <ReportPage />}
+        {gudangTab === 'categories' && <CategoryPage />}
+        {gudangTab === 'items' && <ItemPage />}
+        {gudangTab === 'transactions' && <StockTransactionPage />}
+        {gudangTab === 'movements' && <StockMovementPage />}
+        {gudangTab === 'opnames' && <StockOpnamePage />}
+        {gudangTab === 'reports' && <ReportPage />}
       </MainLayout>
 
       {isPasswordModalOpen && (

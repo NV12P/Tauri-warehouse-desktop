@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Item } from '../master-data/items/types';
 import { itemService } from '../master-data/items/itemService';
+import { unitService } from '../master-data/items/unitService';
+import type { ProductUnit } from '../master-data/items/unitTypes';
 import { stockTransactionService } from './stockTransactionService';
 import { getErrorMessage } from '../../services/apiClient';
 import {
@@ -26,12 +28,18 @@ interface FormItemRow {
   productId: number;
   quantity: string;
   purchasePrice: string;
+  unitId: number | null;
 }
 
 interface ProductOption {
   id: number;
   label: string;
   unit: string;
+}
+
+function toNum(value: string | number | null | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
 }
 
 export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
@@ -43,6 +51,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
 }) => {
   const [products, setProducts] = useState<Item[]>([]);
   const [extraProducts, setExtraProducts] = useState<TransactionProduct[]>([]);
+  const [unitsByProduct, setUnitsByProduct] = useState<Record<number, ProductUnit[]>>({});
   const [transactionDate, setTransactionDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
@@ -72,8 +81,23 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
       ? stockTransactionService.getTransactionDetail(transactionToEdit.id)
       : Promise.resolve(null);
 
+    const loadUnits = async (productIds: number[]) => {
+      const unique = Array.from(new Set(productIds.filter((id) => id > 0)));
+      const entries = await Promise.all(
+        unique.map(async (id) => {
+          try {
+            const res = await unitService.getUnits(id);
+            return [id, (res.data || []).filter((u) => u.is_active)] as const;
+          } catch {
+            return [id, [] as ProductUnit[]] as const;
+          }
+        })
+      );
+      return Object.fromEntries(entries) as Record<number, ProductUnit[]>;
+    };
+
     Promise.all([itemService.getItems({ per_page: 100 }), detailRequest])
-      .then(([itemsRes, detailRes]) => {
+      .then(async ([itemsRes, detailRes]) => {
         if (cancelled) return;
 
         const list = itemsRes.data || [];
@@ -86,16 +110,15 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           setReason(tx.reason || '');
 
           const txItems = tx.items || [];
-          setRows(
-            txItems.map((it) => ({
-              productId: Number(it.product?.id ?? 0),
-              quantity: String(Number(it.quantity)),
-              purchasePrice: it.purchase_price ? String(Number(it.purchase_price)) : '',
-            }))
-          );
+          const nextRows: FormItemRow[] = txItems.map((it) => ({
+            productId: Number(it.product?.id ?? 0),
+            quantity: String(Number(it.quantity)),
+            purchasePrice: it.purchase_price ? String(Number(it.purchase_price)) : '',
+            unitId: null,
+          }));
+          setRows(nextRows);
+          setUnitsByProduct(await loadUnits(nextRows.map((r) => r.productId)));
 
-          // Barang yang sudah nonaktif tidak masuk getItems(), tetapi masih
-          // dirujuk draft. Tampilkan sebagai opsi agar select tidak kosong.
           const missing: TransactionProduct[] = [];
           for (const it of txItems) {
             const p = it.product;
@@ -109,13 +132,18 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           }
           setExtraProducts(missing);
         } else if (list.length > 0) {
+          const first = list[0];
           setRows([
             {
-              productId: list[0].id,
+              productId: first.id,
               quantity: '',
-              purchasePrice: list[0].purchase_price ? String(Number(list[0].purchase_price)) : '',
+              purchasePrice: first.purchase_price ? String(Number(first.purchase_price)) : '',
+              unitId: null,
             },
           ]);
+          setUnitsByProduct(await loadUnits([first.id]));
+        } else {
+          setUnitsByProduct({});
         }
       })
       .catch((err) => {
@@ -147,16 +175,49 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
     })),
   ];
 
+  const ensureUnits = async (productId: number) => {
+    if (unitsByProduct[productId]) return unitsByProduct[productId];
+    try {
+      const res = await unitService.getUnits(productId);
+      const units = (res.data || []).filter((u) => u.is_active);
+      setUnitsByProduct((prev) => ({ ...prev, [productId]: units }));
+      return units;
+    } catch {
+      setUnitsByProduct((prev) => ({ ...prev, [productId]: [] }));
+      return [];
+    }
+  };
+
+  const getSelectedUnit = (row: FormItemRow): ProductUnit | undefined => {
+    if (row.unitId === null) return undefined;
+    return (unitsByProduct[row.productId] || []).find((u) => u.id === row.unitId);
+  };
+
+  const getConversionFactor = (row: FormItemRow): number => {
+    const unit = getSelectedUnit(row);
+    const factor = unit ? toNum(unit.conversion_factor) : 1;
+    return factor > 0 ? factor : 1;
+  };
+
+  const getDisplayUnitName = (row: FormItemRow): string => {
+    const unit = getSelectedUnit(row);
+    if (unit) return unit.name;
+    return productOptions.find((p) => p.id === row.productId)?.unit || '';
+  };
+
   const handleAddRow = () => {
     if (products.length === 0) return;
+    const first = products[0];
     setRows([
       ...rows,
       {
-        productId: products[0].id,
+        productId: first.id,
         quantity: '',
-        purchasePrice: products[0].purchase_price ? String(Number(products[0].purchase_price)) : '',
+        purchasePrice: first.purchase_price ? String(Number(first.purchase_price)) : '',
+        unitId: null,
       },
     ]);
+    void ensureUnits(first.id);
   };
 
   const handleRemoveRow = (index: number) => {
@@ -164,20 +225,43 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
     setRows(rows.filter((_, idx) => idx !== index));
   };
 
-  const handleRowChange = (index: number, field: 'quantity' | 'purchasePrice', value: string) => {
+  const handleRowChange = (
+    index: number,
+    field: keyof FormItemRow,
+    value: string | number | null
+  ) => {
     const updated = [...rows];
-    updated[index] = { ...updated[index], [field]: value };
-    setRows(updated);
-  };
+    const current = { ...updated[index] };
 
-  const handleRowProductChange = (index: number, productId: number) => {
-    const updated = [...rows];
-    const selected = products.find((p) => p.id === productId);
-    updated[index] = {
-      ...updated[index],
-      productId,
-      purchasePrice: selected?.purchase_price ? String(Number(selected.purchase_price)) : '',
-    };
+    if (field === 'productId') {
+      const productId = Number(value);
+      current.productId = productId;
+      current.unitId = null;
+      const selected = products.find((p) => p.id === productId);
+      current.purchasePrice = selected?.purchase_price ? String(Number(selected.purchase_price)) : '';
+      updated[index] = current;
+      setRows(updated);
+      void ensureUnits(productId);
+      return;
+    }
+
+    if (field === 'unitId') {
+      current.unitId = value === null || value === '' ? null : Number(value);
+      const unit = (unitsByProduct[current.productId] || []).find((u) => u.id === current.unitId);
+      if (unit && isStockIn && unit.purchase_price !== null && unit.purchase_price !== undefined) {
+        current.purchasePrice = String(toNum(unit.purchase_price));
+      } else if (isStockIn) {
+        const selected = products.find((p) => p.id === current.productId);
+        if (selected && (current.unitId === null || !unit)) {
+          current.purchasePrice = selected.purchase_price ? String(Number(selected.purchase_price)) : '';
+        }
+      }
+      updated[index] = current;
+      setRows(updated);
+      return;
+    }
+
+    updated[index] = { ...current, [field]: String(value ?? '') } as FormItemRow;
     setRows(updated);
   };
 
@@ -201,11 +285,14 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
         setErrorMessage('Kuantitas setiap barang harus lebih dari 0.');
         return;
       }
+      const factor = getConversionFactor(r);
+      const qtyBase = qty * factor;
       if (!isStockIn) {
         const prod = products.find((p) => p.id === r.productId);
-        if (prod && Number(prod.current_stock) < qty) {
+        if (prod && Number(prod.current_stock) < qtyBase) {
+          const unitName = getDisplayUnitName(r);
           setErrorMessage(
-            `Stok "${prod.name}" tidak mencukupi (Tersedia: ${prod.current_stock}, Diminta: ${qty}).`
+            `Stok "${prod.name}" tidak mencukupi. Diminta ${r.quantity} ${unitName} (= ${qtyBase} ${prod.unit}), tersedia ${prod.current_stock} ${prod.unit}.`
           );
           return;
         }
@@ -227,10 +314,12 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                   product_id: r.productId,
                   quantity: Number(r.quantity),
                   purchase_price: r.purchasePrice !== '' && Number(r.purchasePrice) > 0 ? Number(r.purchasePrice) : undefined,
+                  unit_id: r.unitId,
                 }
               : {
                   product_id: r.productId,
                   quantity: Number(r.quantity),
+                  unit_id: r.unitId,
                 }
           ),
         };
@@ -249,6 +338,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
             product_id: r.productId,
             quantity: Number(r.quantity),
             purchase_price: r.purchasePrice !== '' && Number(r.purchasePrice) > 0 ? Number(r.purchasePrice) : undefined,
+            unit_id: r.unitId,
           })),
         };
         const res = await stockTransactionService.createStockIn(payload);
@@ -262,6 +352,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
           items: rows.map((r) => ({
             product_id: r.productId,
             quantity: Number(r.quantity),
+            unit_id: r.unitId,
           })),
         };
         const res = await stockTransactionService.createStockOut(payload);
@@ -399,22 +490,27 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
             <table className="items-entry-table">
               <thead>
                 <tr>
-                  <th style={{ width: '45%' }}>Material / Barang</th>
-                  <th style={{ width: '20%' }}>Kuantitas</th>
-                  {isStockIn && <th style={{ width: '25%' }}>Harga Beli (Rp)</th>}
+                  <th style={{ width: '34%' }}>Material / Barang</th>
+                  <th style={{ width: '18%' }}>Satuan</th>
+                  <th style={{ width: '16%' }}>Kuantitas</th>
+                  {isStockIn && <th style={{ width: '22%' }}>Harga Beli (Rp)</th>}
                   <th style={{ width: '10%', textAlign: 'center' }}>Hapus</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row, index) => {
-                  const selectedUnit = productOptions.find((p) => p.id === row.productId)?.unit || '';
+                  const baseUnit = productOptions.find((p) => p.id === row.productId)?.unit || '';
+                  const units = unitsByProduct[row.productId] || [];
+                  const factor = getConversionFactor(row);
+                  const qtyNum = Number(row.quantity || 0);
+                  const qtyBase = qtyNum * factor;
                   return (
                     <tr key={index}>
                       <td>
                         <select
                           className="item-select"
                           value={row.productId}
-                          onChange={(e) => handleRowProductChange(index, Number(e.target.value))}
+                          onChange={(e) => handleRowChange(index, 'productId', Number(e.target.value))}
                           disabled={isBusy}
                         >
                           {productOptions.map((option) => (
@@ -423,6 +519,26 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                             </option>
                           ))}
                         </select>
+                      </td>
+                      <td>
+                        <select
+                          className="item-select"
+                          value={row.unitId ?? ''}
+                          onChange={(e) => handleRowChange(index, 'unitId', e.target.value === '' ? null : Number(e.target.value))}
+                          disabled={isBusy}
+                        >
+                          <option value="">{baseUnit || 'Satuan dasar'}</option>
+                          {units.filter((u) => !u.is_base_unit).map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} (x{toNum(u.conversion_factor)})
+                            </option>
+                          ))}
+                        </select>
+                        {row.unitId !== null && (
+                          <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.2rem' }}>
+                            = {qtyBase} {baseUnit}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -440,7 +556,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                             disabled={isBusy}
                           />
                           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                            {selectedUnit}
+                            {getDisplayUnitName(row)}
                           </span>
                         </div>
                       </td>

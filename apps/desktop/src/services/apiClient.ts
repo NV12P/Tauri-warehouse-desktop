@@ -8,13 +8,20 @@ export interface ApiResponseEnvelope<T> {
 }
 
 type UnauthorizedHandler = () => void;
+type ForbiddenHandler = (message: string) => void;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 let isHandlingUnauthorized = false;
+let forbiddenHandler: ForbiddenHandler | null = null;
 
 /** Dipanggil App sekali saat mount untuk menangani token kedaluwarsa. */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler;
+}
+
+/** Dipanggil App sekali saat mount untuk menampilkan pesan akses ditolak. */
+export function setForbiddenHandler(handler: ForbiddenHandler | null): void {
+  forbiddenHandler = handler;
 }
 
 function notifyUnauthorized(): void {
@@ -100,10 +107,14 @@ export async function apiRequest<T>(
     const data = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
+      const message = extractErrorMessage(data, response.status);
       if (response.status === 401 && !skipUnauthorized) {
         notifyUnauthorized();
       }
-      throw new ApiError(extractErrorMessage(data, response.status), response.status, data);
+      if (response.status === 403) {
+        forbiddenHandler?.(message);
+      }
+      throw new ApiError(message, response.status, data);
     }
 
     return data as T;

@@ -185,7 +185,12 @@ export const StockDetailModal: React.FC<StockDetailModalProps> = ({
                         </span>
                       </td>
                       <td style={{ fontWeight: 700, color: isStockIn ? '#16a34a' : '#ea580c' }}>
-                        {isStockIn ? '+' : '-'}{Math.abs(Number(item.quantity))} {item.product?.unit}
+                        {isStockIn ? '+' : '-'}{Math.abs(Number(item.quantity))} {item.unit_name_snapshot || item.product?.unit}
+                        {item.quantity_base !== null && item.quantity_base !== undefined && item.unit_name_snapshot && (
+                          <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', fontWeight: 500 }}>
+                            = {Math.abs(Number(item.quantity_base))} {item.product?.unit}
+                          </span>
+                        )}
                       </td>
                       {isStockIn && (
                         <td style={{ color: '#0f172a', fontWeight: 500 }}>

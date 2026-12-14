@@ -25,7 +25,7 @@ export interface StockMovementReportParams extends BaseReportParams {
   date_to?: string;
   product_id?: number;
   category_id?: number;
-  movement_type?: 'stock_in' | 'stock_out' | 'stock_opname' | 'correction';
+  movement_type?: 'stock_in' | 'stock_out' | 'stock_opname' | 'correction' | 'sale' | 'sale_void';
   user_id?: number;
 }
 

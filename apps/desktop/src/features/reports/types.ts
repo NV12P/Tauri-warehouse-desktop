@@ -35,8 +35,11 @@ export interface StockMovementReportProduct {
 export interface StockMovementReportRow {
   id: number;
   product: StockMovementReportProduct | null;
-  movement_type: 'stock_in' | 'stock_out' | 'stock_opname' | 'correction';
+  movement_type: 'stock_in' | 'stock_out' | 'stock_opname' | 'correction' | 'sale' | 'sale_void';
   quantity: string | number;
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  conversion_factor_snapshot?: string | number | null;
   stock_before: string | number;
   stock_after: string | number;
   reason: string | null;
@@ -65,6 +68,9 @@ export interface StockInReportRow {
   transaction_date: string | null;
   product: StockInOutReportProduct | null;
   quantity: string | number;
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  conversion_factor_snapshot?: string | number | null;
   purchase_price: string | number | null;
   total_purchase: string | number | null;
   reason: string | null;
@@ -77,6 +83,9 @@ export interface StockOutReportRow {
   transaction_date: string | null;
   product: StockInOutReportProduct | null;
   quantity: string | number;
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  conversion_factor_snapshot?: string | number | null;
   reason: string | null;
   confirmed_by: string | null;
 }

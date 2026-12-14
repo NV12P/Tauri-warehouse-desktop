@@ -35,6 +35,25 @@ function formatNumber(value: string | number | null | undefined): string {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(n);
 }
 
+function renderQtyWithSnapshot(
+  quantity: string | number | null | undefined,
+  baseUnit: string | undefined,
+  unitNameSnapshot?: string | null,
+  quantityBase?: string | number | null,
+) {
+  const unitLabel = unitNameSnapshot || baseUnit || '';
+  return (
+    <>
+      <span>{formatNumber(quantity)} {unitLabel}</span>
+      {unitNameSnapshot && quantityBase !== null && quantityBase !== undefined && (
+        <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b' }}>
+          = {formatNumber(quantityBase)} {baseUnit || ''}
+        </span>
+      )}
+    </>
+  );
+}
+
 function formatCurrency(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return '-';
   const n = Number(value);
@@ -364,7 +383,12 @@ export const ReportPage: React.FC = () => {
                 </span>
               </td>
               <td style={{ fontWeight: 700, color: positive ? '#16a34a' : '#ea580c' }}>
-                {positive ? '+' : ''}{formatNumber(row.quantity)} {row.product?.unit || ''}
+                {positive ? '+' : ''}{formatNumber(row.quantity)} {row.unit_name_snapshot || row.product?.unit || ''}
+                {row.unit_name_snapshot && row.quantity_base !== null && row.quantity_base !== undefined && (
+                  <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', fontWeight: 500 }}>
+                    = {positive ? '+' : ''}{formatNumber(row.quantity_base)} {row.product?.unit || ''}
+                  </span>
+                )}
               </td>
               <td>
                 {formatNumber(row.stock_before)} → <strong>{formatNumber(row.stock_after)}</strong>
@@ -409,7 +433,7 @@ export const ReportPage: React.FC = () => {
                 {row.product?.code || '-'} · {row.product?.category || '-'}
               </span>
             </td>
-            <td>{formatNumber(row.quantity)} {row.product?.unit || ''}</td>
+            <td>{renderQtyWithSnapshot(row.quantity, row.product?.unit, row.unit_name_snapshot, row.quantity_base)}</td>
             <td>{formatCurrency(row.purchase_price)}</td>
             <td>{formatCurrency(row.total_purchase)}</td>
             <td>{row.confirmed_by || '-'}</td>
@@ -442,7 +466,7 @@ export const ReportPage: React.FC = () => {
                 {row.product?.code || '-'} · {row.product?.category || '-'}
               </span>
             </td>
-            <td>{formatNumber(row.quantity)} {row.product?.unit || ''}</td>
+            <td>{renderQtyWithSnapshot(row.quantity, row.product?.unit, row.unit_name_snapshot, row.quantity_base)}</td>
             <td>{row.reason || '-'}</td>
             <td>{row.confirmed_by || '-'}</td>
           </tr>
@@ -629,6 +653,8 @@ export const ReportPage: React.FC = () => {
               <option value="stock_out">Barang Keluar</option>
               <option value="correction">Koreksi Stok</option>
               <option value="stock_opname">Stock Opname</option>
+              <option value="sale">Penjualan</option>
+              <option value="sale_void">Batal Jual</option>
             </select>
           )}
 

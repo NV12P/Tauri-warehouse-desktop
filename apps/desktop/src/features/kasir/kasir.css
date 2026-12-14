@@ -1,0 +1,194 @@
+.kasir-pos {
+  padding: 1.5rem 1.75rem;
+  box-sizing: border-box;
+}
+
+.kasir-pos__header {
+  margin-bottom: 1rem;
+}
+
+.kasir-pos__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.kasir-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem;
+  min-width: 0;
+}
+
+.kasir-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.kasir-panel__title {
+  margin: 0;
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.kasir-product-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+}
+
+.kasir-product-card {
+  text-align: left;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.kasir-product-card:hover:not(:disabled) {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.kasir-product-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kasir-product-card__name {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 0.88rem;
+  margin-bottom: 0.2rem;
+}
+
+.kasir-product-card__meta {
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-bottom: 0.45rem;
+}
+
+.kasir-product-card__price {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #059669;
+}
+
+.kasir-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 45vh;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.kasir-cart-line {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem;
+  background: #fff;
+}
+
+.kasir-cart-line__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.kasir-cart-line__name {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 0.86rem;
+}
+
+.kasir-cart-line__meta {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.kasir-cart-line__controls {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 0.9fr;
+  gap: 0.5rem;
+}
+
+.kasir-mini-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.kasir-mini-field span {
+  font-size: 0.7rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.kasir-mini-field .form-input,
+.kasir-mini-field .item-select {
+  min-height: 34px;
+  font-size: 0.8rem;
+}
+
+.kasir-cart-line__bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.kasir-total {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+}
+
+.kasir-total__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.88rem;
+  color: #334155;
+}
+
+.kasir-total__row strong {
+  color: #0f172a;
+  font-size: 1rem;
+}
+
+.kasir-pay-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.6rem;
+  min-height: 42px;
+  background: #059669;
+}
+
+.kasir-pay-btn:hover:not(:disabled) {
+  background: #047857;
+}
+
+@media (max-width: 1100px) {
+  .kasir-pos__grid {
+    grid-template-columns: 1fr;
+  }
+  .kasir-cart-line__controls {
+    grid-template-columns: 1fr;
+  }
+}
