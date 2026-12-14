@@ -32,27 +32,29 @@ export const KasirLayout: React.FC<KasirLayoutProps> = ({
       .toUpperCase();
   };
 
-  const title = currentTab === 'pos' ? 'Kasir / POS' : 'Riwayat Penjualan';
+  const getBreadcrumbTitle = () =>
+    currentTab === 'pos' ? 'Transaksi Baru (POS)' : 'Riwayat Penjualan';
 
   return (
     <div className="app-layout kasir-layout">
-      <aside className="sidebar kasir-sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-icon kasir-brand-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <aside className="app-sidebar kasir-sidebar">
+        <div className="sidebar-header">
+          <div className="sidebar-logo kasir-logo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <circle cx="9" cy="21" r="1" />
               <circle cx="20" cy="21" r="1" />
               <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
             </svg>
           </div>
-          <div className="brand-text">
-            <span className="brand-name">Toko Bangunan</span>
-            <span className="brand-subtitle">Mode Kasir</span>
+          <div>
+            <h2 className="sidebar-app-name">Aplikasi Kasir</h2>
+            <p className="sidebar-app-sub">Penjualan & POS</p>
           </div>
         </div>
 
         <nav className="sidebar-nav">
-          <div className="nav-section-label">Kasir</div>
+          <span className="nav-section-title">Menu Kasir</span>
+
           <button
             type="button"
             className={`nav-item ${currentTab === 'pos' ? 'active' : ''}`}
@@ -64,6 +66,7 @@ export const KasirLayout: React.FC<KasirLayoutProps> = ({
             </svg>
             <span>Transaksi Baru</span>
           </button>
+
           <button
             type="button"
             className={`nav-item ${currentTab === 'sales' ? 'active' : ''}`}
@@ -81,49 +84,54 @@ export const KasirLayout: React.FC<KasirLayoutProps> = ({
 
         <div className="sidebar-footer">
           <div className="user-profile">
-            <div className="user-avatar">{getInitials(user.name)}</div>
+            <div className="user-avatar">{getInitials(user.name || user.username)}</div>
             <div className="user-details">
-              <p className="user-name">{user.name || 'User'}</p>
-              <span className="user-role-badge kasir-role-badge">{user.role}</span>
+              <p className="user-name">{user.name || user.username || 'User'}</p>
+              <span className="user-role-badge kasir-role-badge">{user.role || 'admin_kasir'}</span>
             </div>
           </div>
-          <button type="button" className="btn-change-password" onClick={onChangePassword} title="Ganti password akun">
+          <button
+            type="button"
+            className="btn-change-password"
+            onClick={onChangePassword}
+            title="Ganti password akun"
+          >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect width="18" height="11" x="3" y="11" rx="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
             <span>Ganti Password</span>
           </button>
+
           <button type="button" className="btn-logout" onClick={onLogout} title="Keluar dari akun">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <span>Keluar</span>
+            <span>Keluar (Logout)</span>
           </button>
         </div>
       </aside>
 
-      <main className="main-content">
-        <header className="topbar">
+      <main className="app-main">
+        <header className="app-topbar">
           <div className="topbar-breadcrumb">
-            <span className="breadcrumb-root">POS</span>
-            <span className="breadcrumb-sep">/</span>
-            <span className="breadcrumb-current">{title}</span>
+            <span>Aplikasi Kasir</span>
+            <span>/</span>
+            <strong>{getBreadcrumbTitle()}</strong>
           </div>
-          <div className="topbar-right">
-            <span className="topbar-date">
-              {new Date().toLocaleDateString('id-ID', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </span>
+          <div className="topbar-right-meta">
+            {new Date().toLocaleDateString('id-ID', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
           </div>
         </header>
-        <div className="page-content">{children}</div>
+
+        <div className="app-content">{children}</div>
       </main>
     </div>
   );

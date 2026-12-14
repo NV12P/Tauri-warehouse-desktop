@@ -1006,3 +1006,22 @@ select.form-control {
     width: 100%;
   }
 }
+/* Text danger button (used in POS/cart actions) */
+.btn-text-danger {
+  background: transparent;
+  border: none;
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+}
+.btn-text-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.btn-text-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

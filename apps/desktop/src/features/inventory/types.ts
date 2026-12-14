@@ -55,6 +55,7 @@ export interface StockTransactionItemInput {
 export interface CreateStockInInput {
   transaction_date: string;
   note?: string;
+  idempotency_key?: string;
   items: StockTransactionItemInput[];
 }
 
@@ -62,6 +63,7 @@ export interface CreateStockOutInput {
   transaction_date: string;
   note?: string;
   reason?: string;
+  idempotency_key?: string;
   items: Array<{
     product_id: number;
     quantity: number;

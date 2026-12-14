@@ -1,9 +1,21 @@
-.kasir-sidebar .brand-icon.kasir-brand-icon {
+/* Kasir layout tweaks: keep structure identical to MainLayout (layout.css)
+   and only adjust branding accents. */
+
+.kasir-layout .sidebar-logo.kasir-logo {
   background: #059669;
-  color: #fff;
+  color: #ffffff;
 }
 
-.kasir-role-badge {
-  background: #d1fae5;
-  color: #065f46;
+.kasir-layout .user-role-badge.kasir-role-badge {
+  color: #86efac;
+}
+
+.kasir-layout .topbar-right-meta {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.kasir-layout .nav-item.active {
+  background: #059669;
 }

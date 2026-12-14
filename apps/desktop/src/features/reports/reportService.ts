@@ -1,6 +1,7 @@
 import { apiRequest } from '../../services/apiClient';
 import type {
   PaginatedResponse,
+  SalesReportRow,
   StockInReportRow,
   StockMovementReportRow,
   StockOpnameReportRow,
@@ -43,6 +44,13 @@ export interface StockOpnameReportParams extends BaseReportParams {
   status?: 'draft' | 'confirmed' | 'cancelled';
   user_id?: number;
   product_id?: number;
+}
+
+export interface SalesReportParams extends BaseReportParams {
+  date_from?: string;
+  date_to?: string;
+  cashier_id?: number;
+  include_cancelled?: boolean;
 }
 
 function buildQuery(params: object): string {
@@ -98,6 +106,15 @@ export const reportService = {
   ): Promise<PaginatedResponse<StockOpnameReportRow>> {
     return await apiRequest<PaginatedResponse<StockOpnameReportRow>>(
       `/reports/stock-opnames${buildQuery(params)}`,
+      { method: 'GET' }
+    );
+  },
+
+  async getSalesReport(
+    params: SalesReportParams = {}
+  ): Promise<PaginatedResponse<SalesReportRow>> {
+    return await apiRequest<PaginatedResponse<SalesReportRow>>(
+      `/reports/sales${buildQuery(params)}`,
       { method: 'GET' }
     );
   },

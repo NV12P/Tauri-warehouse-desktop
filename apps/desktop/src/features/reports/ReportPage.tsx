@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { categoryService } from '../master-data/categories/categoryService';
 import type { Category } from '../master-data/categories/types';
 import { itemService } from '../master-data/items/itemService';
@@ -8,6 +8,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { reportService } from './reportService';
 import type {
   PaginatedResponse,
+  SalesReportRow,
   StockInReportRow,
   StockMovementReportRow,
   StockOpnameReportRow,
@@ -18,7 +19,7 @@ import '../inventory/transactions.css';
 import '../inventory/movements.css';
 import './reports.css';
 
-type ReportTab = 'stock' | 'movements' | 'stock_in' | 'stock_out' | 'opnames';
+type ReportTab = 'stock' | 'movements' | 'stock_in' | 'stock_out' | 'opnames' | 'sales';
 
 const TABS: Array<{ key: ReportTab; label: string }> = [
   { key: 'stock', label: 'Stok Saat Ini' },
@@ -26,6 +27,7 @@ const TABS: Array<{ key: ReportTab; label: string }> = [
   { key: 'stock_in', label: 'Barang Masuk' },
   { key: 'stock_out', label: 'Barang Keluar' },
   { key: 'opnames', label: 'Stock Opname' },
+  { key: 'sales', label: 'Penjualan' },
 ];
 
 function formatNumber(value: string | number | null | undefined): string {
@@ -113,6 +115,7 @@ export const ReportPage: React.FC = () => {
   const [stockCondition, setStockCondition] = useState('');
   const [movementType, setMovementType] = useState('');
   const [opnameStatus, setOpnameStatus] = useState('');
+  const [includeCancelledSales, setIncludeCancelledSales] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -121,6 +124,7 @@ export const ReportPage: React.FC = () => {
   const [stockInRows, setStockInRows] = useState<StockInReportRow[]>([]);
   const [stockOutRows, setStockOutRows] = useState<StockOutReportRow[]>([]);
   const [opnameRows, setOpnameRows] = useState<StockOpnameReportRow[]>([]);
+  const [salesRows, setSalesRows] = useState<SalesReportRow[]>([]);
   const [meta, setMeta] = useState<PaginatedResponse<unknown>['meta']>();
 
   useEffect(() => {
@@ -206,15 +210,28 @@ export const ReportPage: React.FC = () => {
         return;
       }
 
-      const res = await reportService.getStockOpnamesReport({
+      if (activeTab === 'opnames') {
+        const res = await reportService.getStockOpnamesReport({
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          status: opnameStatus as 'draft' | 'confirmed' | 'cancelled' | undefined,
+          product_id: productId ? Number(productId) : undefined,
+          per_page: 20,
+          page,
+        });
+        setOpnameRows(asArray<StockOpnameReportRow>(res.data));
+        setMeta(res.meta);
+        return;
+      }
+
+      const res = await reportService.getSalesReport({
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
-        status: opnameStatus as 'draft' | 'confirmed' | 'cancelled' | undefined,
-        product_id: productId ? Number(productId) : undefined,
+        include_cancelled: includeCancelledSales || undefined,
         per_page: 20,
         page,
       });
-      setOpnameRows(asArray<StockOpnameReportRow>(res.data));
+      setSalesRows(asArray<SalesReportRow>(res.data));
       setMeta(res.meta);
     } catch (err: unknown) {
       setErrorMessage(getErrorMessage(err, 'Gagal memuat laporan.'));
@@ -223,6 +240,7 @@ export const ReportPage: React.FC = () => {
       setStockInRows([]);
       setStockOutRows([]);
       setOpnameRows([]);
+      setSalesRows([]);
       setMeta(undefined);
     } finally {
       setIsLoading(false);
@@ -234,6 +252,7 @@ export const ReportPage: React.FC = () => {
     dateTo,
     movementType,
     opnameStatus,
+    includeCancelledSales,
     page,
     productId,
     search,
@@ -253,7 +272,9 @@ export const ReportPage: React.FC = () => {
           ? stockInRows.length
           : activeTab === 'stock_out'
             ? stockOutRows.length
-            : opnameRows.length;
+            : activeTab === 'opnames'
+              ? opnameRows.length
+              : salesRows.length;
 
   const hasFilters = Boolean(
     dateFrom ||
@@ -263,6 +284,7 @@ export const ReportPage: React.FC = () => {
       stockCondition ||
       movementType ||
       opnameStatus ||
+      includeCancelledSales ||
       search
   );
 
@@ -275,6 +297,7 @@ export const ReportPage: React.FC = () => {
     setStockCondition('');
     setMovementType('');
     setOpnameStatus('');
+    setIncludeCancelledSales(false);
     setSearch('');
   };
 
@@ -294,8 +317,8 @@ export const ReportPage: React.FC = () => {
           >
             Sebelumnya
           </button>
-          <span>
-            Halaman {meta.current_page} / {meta.last_page}
+          <span style={{ fontSize: '0.8rem', color: '#475569' }}>
+            Hal. {meta.current_page} / {meta.last_page}
           </span>
           <button
             type="button"
@@ -327,14 +350,31 @@ export const ReportPage: React.FC = () => {
       <tbody>
         {stockRows.map((row) => (
           <tr key={row.id}>
-            <td style={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>{row.code}</td>
+            <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{row.code}</td>
             <td style={{ fontWeight: 600 }}>{row.name}</td>
             <td>{row.category || '-'}</td>
-            <td>{formatNumber(row.current_stock)} {row.unit}</td>
-            <td>{formatNumber(row.min_stock)} {row.unit}</td>
+            <td>
+              <span style={{ fontWeight: 700 }}>{formatNumber(row.current_stock)}</span>{' '}
+              <span style={{ color: '#475569' }}>{row.unit || ''}</span>
+            </td>
+            <td>{formatNumber(row.min_stock)} {row.unit || ''}</td>
             <td>
               <span
-                className={`badge-stock-condition badge-stock-condition--${row.stock_condition}`}
+                className="badge-status"
+                style={{
+                  background:
+                    row.stock_condition === 'out_of_stock'
+                      ? '#fee2e2'
+                      : row.stock_condition === 'low_stock'
+                        ? '#fef3c7'
+                        : '#dcfce7',
+                  color:
+                    row.stock_condition === 'out_of_stock'
+                      ? '#991b1b'
+                      : row.stock_condition === 'low_stock'
+                        ? '#92400e'
+                        : '#166534',
+                }}
               >
                 {row.stock_condition === 'out_of_stock'
                   ? 'Habis'
@@ -359,7 +399,7 @@ export const ReportPage: React.FC = () => {
           <th>Material</th>
           <th>Jenis</th>
           <th>Perubahan</th>
-          <th>Stok Sebelum → Sesudah</th>
+          <th>Stok Sebelum / Sesudah</th>
           <th>Sumber / Alasan</th>
           <th>Oleh</th>
         </tr>
@@ -510,12 +550,48 @@ export const ReportPage: React.FC = () => {
     </table>
   );
 
+  const renderSalesTable = () => (
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>No. Penjualan</th>
+          <th>Kasir</th>
+          <th>Item</th>
+          <th>Total</th>
+          <th>Dibayar</th>
+          <th>Kembalian</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {salesRows.map((row) => (
+          <tr key={row.id}>
+            <td>{formatDateTime(row.created_at)}</td>
+            <td style={{ fontFamily: 'monospace', fontSize: '0.78rem', fontWeight: 600 }}>{row.sale_number}</td>
+            <td>{row.cashier?.name || '-'}</td>
+            <td>{row.items_count ?? row.items?.length ?? 0}</td>
+            <td style={{ fontWeight: 700, color: '#0f172a' }}>{formatCurrency(row.total_amount)}</td>
+            <td>{formatCurrency(row.amount_paid)}</td>
+            <td>{formatCurrency(row.change_amount)}</td>
+            <td>
+              <span className={`badge-status ${row.is_cancelled ? 'badge-cancelled' : 'badge-confirmed'}`}>
+                {row.is_cancelled ? 'Dibatalkan' : 'Selesai'}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
   const renderActiveTable = () => {
     if (activeTab === 'stock') return renderStockTable();
     if (activeTab === 'movements') return renderMovementsTable();
     if (activeTab === 'stock_in') return renderStockInTable();
     if (activeTab === 'stock_out') return renderStockOutTable();
-    return renderOpnameTable();
+    if (activeTab === 'opnames') return renderOpnameTable();
+    return renderSalesTable();
   };
 
   const emptyLabel =
@@ -527,7 +603,9 @@ export const ReportPage: React.FC = () => {
           ? 'Tidak ada data barang masuk untuk filter ini.'
           : activeTab === 'stock_out'
             ? 'Tidak ada data barang keluar untuk filter ini.'
-            : 'Tidak ada data stock opname untuk filter ini.';
+            : activeTab === 'opnames'
+              ? 'Tidak ada data stock opname untuk filter ini.'
+              : 'Tidak ada data penjualan untuk filter ini.';
 
   return (
     <div className="transactions-page">
@@ -535,7 +613,7 @@ export const ReportPage: React.FC = () => {
         <div>
           <h1 className="page-title">Laporan Gudang</h1>
           <p className="page-subtitle">
-            Laporan read-only untuk stok, pergerakan, transaksi masuk/keluar, dan stock opname
+            Laporan read-only untuk stok, pergerakan, transaksi, opname, dan penjualan
           </p>
         </div>
         <button type="button" className="btn-icon-action" onClick={() => void fetchReport()} title="Muat ulang laporan">
@@ -595,7 +673,7 @@ export const ReportPage: React.FC = () => {
             </>
           )}
 
-          {activeTab !== 'opnames' && (
+          {activeTab !== 'opnames' && activeTab !== 'sales' && (
             <select
               className="items-select"
               value={categoryId}
@@ -608,16 +686,18 @@ export const ReportPage: React.FC = () => {
             </select>
           )}
 
-          <select
-            className="items-select"
-            value={productId}
-            onChange={(e) => resetPageAnd(() => setProductId(e.target.value))}
-          >
-            <option value="">Semua Material</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
-            ))}
-          </select>
+          {activeTab !== 'sales' && (
+            <select
+              className="items-select"
+              value={productId}
+              onChange={(e) => resetPageAnd(() => setProductId(e.target.value))}
+            >
+              <option value="">Semua Material</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
+              ))}
+            </select>
+          )}
 
           {activeTab === 'stock' && (
             <>
@@ -671,6 +751,17 @@ export const ReportPage: React.FC = () => {
             </select>
           )}
 
+          {activeTab === 'sales' && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: '#334155' }}>
+              <input
+                type="checkbox"
+                checked={includeCancelledSales}
+                onChange={(e) => resetPageAnd(() => setIncludeCancelledSales(e.target.checked))}
+              />
+              Tampilkan yang dibatalkan
+            </label>
+          )}
+
           {hasFilters && (
             <button type="button" className="btn-icon-action" onClick={clearFilters}>
               Reset Filter
@@ -696,3 +787,6 @@ export const ReportPage: React.FC = () => {
     </div>
   );
 };
+
+
+

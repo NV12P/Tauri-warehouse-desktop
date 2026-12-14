@@ -113,3 +113,33 @@ export interface StockOpnameReportRow {
   confirmed_by: string | null;
   items?: StockOpnameReportItem[];
 }
+
+export interface SalesReportItem {
+  product?: {
+    id?: number;
+    code?: string;
+    name?: string;
+    unit?: string;
+  } | null;
+  quantity: string | number;
+  quantity_base?: string | number | null;
+  unit_name_snapshot?: string | null;
+  unit_price: string | number;
+  subtotal: string | number;
+}
+
+export interface SalesReportRow {
+  id: number;
+  sale_number: string;
+  cashier?: { id?: number; name?: string } | null;
+  total_amount: string | number;
+  amount_paid?: string | number | null;
+  change_amount?: string | number | null;
+  items_count?: number;
+  note?: string | null;
+  is_cancelled: boolean;
+  cancelled_at?: string | null;
+  cancelled_by?: { id?: number; name?: string } | null;
+  items?: SalesReportItem[];
+  created_at: string;
+}

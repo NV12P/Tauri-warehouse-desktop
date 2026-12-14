@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Item } from '../master-data/items/types';
 import { itemService } from '../master-data/items/itemService';
 import { unitService } from '../master-data/items/unitService';
@@ -60,6 +60,18 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
   const [isFetching, setIsFetching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const submitIdempotencyKeyRef = useRef<string | null>(null);
+
+  const makeIdempotencyKey = () => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `stock-tx-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  };
+
+  const invalidateIdempotencyKey = () => {
+    submitIdempotencyKeyRef.current = null;
+  };
 
   const isEditing = Boolean(transactionToEdit);
   const isStockIn = (transactionToEdit?.type ?? type) === 'stock_in';
@@ -76,6 +88,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
     setRows([]);
     setExtraProducts([]);
     setIsFetching(true);
+    invalidateIdempotencyKey();
 
     const detailRequest = transactionToEdit
       ? stockTransactionService.getTransactionDetail(transactionToEdit.id)
@@ -207,6 +220,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
 
   const handleAddRow = () => {
     if (products.length === 0) return;
+    invalidateIdempotencyKey();
     const first = products[0];
     setRows([
       ...rows,
@@ -222,6 +236,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
 
   const handleRemoveRow = (index: number) => {
     if (rows.length === 1) return;
+    invalidateIdempotencyKey();
     setRows(rows.filter((_, idx) => idx !== index));
   };
 
@@ -230,6 +245,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
     field: keyof FormItemRow,
     value: string | number | null
   ) => {
+    invalidateIdempotencyKey();
     const updated = [...rows];
     const current = { ...updated[index] };
 
@@ -331,9 +347,13 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
         trxId = transactionToEdit.id;
         successMsg = res.message || 'Draft transaksi berhasil diperbarui.';
       } else if (isStockIn) {
+        if (!submitIdempotencyKeyRef.current) {
+          submitIdempotencyKeyRef.current = makeIdempotencyKey();
+        }
         const payload: CreateStockInInput = {
           transaction_date: transactionDate,
           note: note.trim() ? note.trim() : undefined,
+          idempotency_key: submitIdempotencyKeyRef.current,
           items: rows.map((r) => ({
             product_id: r.productId,
             quantity: Number(r.quantity),
@@ -345,10 +365,14 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
         trxId = res.transaction?.id ?? null;
         successMsg = res.message || 'Transaksi barang masuk berhasil dibuat.';
       } else {
+        if (!submitIdempotencyKeyRef.current) {
+          submitIdempotencyKeyRef.current = makeIdempotencyKey();
+        }
         const payload: CreateStockOutInput = {
           transaction_date: transactionDate,
           note: note.trim() ? note.trim() : undefined,
           reason: reason.trim() ? reason.trim() : undefined,
+          idempotency_key: submitIdempotencyKeyRef.current,
           items: rows.map((r) => ({
             product_id: r.productId,
             quantity: Number(r.quantity),
@@ -365,9 +389,11 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
         successMsg = `${confirmRes.message} (Stok barang telah diperbarui secara riil).`;
       }
 
+      submitIdempotencyKeyRef.current = null;
       onSuccess(successMsg);
       onClose();
     } catch (err) {
+      // keep idempotency key for safe retry on same payload
       setErrorMessage(getErrorMessage(err, 'Gagal menyimpan transaksi stok.'));
     } finally {
       setIsSubmitting(false);
@@ -432,7 +458,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                 type="date"
                 className="form-input"
                 value={transactionDate}
-                onChange={(e) => setTransactionDate(e.target.value)}
+                onChange={(e) => { invalidateIdempotencyKey(); setTransactionDate(e.target.value); }}
                 disabled={isBusy}
                 required
               />
@@ -448,7 +474,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                 className="form-input"
                 placeholder={isStockIn ? 'Contoh: Pengiriman dari PT Sumber Semen' : 'Contoh: Diambil mandor proyek'}
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={(e) => { invalidateIdempotencyKey(); setNote(e.target.value); }}
                 disabled={isBusy}
               />
             </div>
@@ -465,7 +491,7 @@ export const StockTransactionModal: React.FC<StockTransactionModalProps> = ({
                 className="form-input"
                 placeholder="Contoh: Pengecoran Lantai 2 Proyek Ruko Permata"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                onChange={(e) => { invalidateIdempotencyKey(); setReason(e.target.value); }}
                 disabled={isBusy}
               />
             </div>

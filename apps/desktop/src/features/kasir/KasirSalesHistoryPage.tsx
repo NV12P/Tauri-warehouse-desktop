@@ -199,7 +199,7 @@ export const KasirSalesHistoryPage: React.FC = () => {
                       <th>Qty</th>
                       <th>Harga</th>
                       <th>Subtotal</th>
-                      <th>Stok Sebelum/Sesudah</th>
+                      <th>Stok Sebelum / Sesudah</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -217,7 +217,7 @@ export const KasirSalesHistoryPage: React.FC = () => {
                         </td>
                         <td>{money(item.unit_price)}</td>
                         <td style={{ fontWeight: 600 }}>{money(item.subtotal)}</td>
-                        <td>{fmtNum(item.stock_before)} → {fmtNum(item.stock_after)}</td>
+                        <td>{fmtNum(item.stock_before)} ? {fmtNum(item.stock_after)}</td>
                       </tr>
                     ))}
                   </tbody>
